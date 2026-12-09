@@ -4,6 +4,17 @@ An interactive, single-page simulator for learning SSH port forwarding with `-L`
 
 Students type real `ssh` commands into a simulated terminal, then send packets through the tunnel and watch (or step through) each stage: the connection to the listening port, the trip through the encrypted SSH connection, and the onward connection from the tunnel exit to the destination.
 
+## Pages
+
+Every page has a **Lab** dropdown at the top for switching between them:
+
+| Page | Path |
+|---|---|
+| Basic SSH Tunnel Lab | `index.html` |
+| Advanced SSH Tunnel Lab | `advanced/index.html` |
+| Non-SSH Redirection Lab | `redirect/index.html` |
+| Tunnel/Redirection Sandbox | `final/index.html` |
+
 ## What it covers
 
 - A four-host network in a line: `coworker — laptop — bastion — intranet`. Each host can reach only its neighbours.
