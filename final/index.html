@@ -1,0 +1,2197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Final lab: chain SSH tunnels and non-SSH redirectors (socat, ncat, nc, netsh portproxy) on a network you build yourself.">
+<title>Final Lab</title>
+<meta name="claude:search" content="Interactive network lab for practising port forwarding and pivoting. Students click hosts on an editable network diagram, run ssh -L/-R, socat, ncat, nc pipes or Windows netsh portproxy in a terminal, chain them together, and watch packets step through each tunnel and relay. Includes six challenges.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&display=swap">
+<style>
+/* Layout: terminal strip on top (on whichever host is selected), editable network canvas as the stage,
+   inspector + sshd_config + running jobs in a side rail. Combines the advanced SSH lab and the redirection lab. */
+:root{
+  --bg:#eef2f5; --surface:#ffffff; --zone:#e4eaf0; --line:#cfd8e1; --line-strong:#a9b6c4;
+  --ink:#16202b; --ink-soft:#3c4a5a; --muted:#5d6b7b;
+  --tunnel:#0f8577; --tunnel-soft:#d3efeb;
+  --plain:#b8740a; --plain-soft:#f6e6c8; --egress:#6b45d6;
+  --L:#2d5bc9; --L-soft:#dde6fa;
+  --R:#a63a7f; --R-soft:#f5dcec;
+  --relay:#687500; --relay-soft:#eef0d0;
+  --bad:#c0352d; --bad-soft:#f8dcda; --good:#1d7f47; --good-soft:#d6f0e0;
+  --term-bg:#0e151d; --term-fg:#d3dee9; --term-dim:#7d8b9b; --term-prompt:#5fd1b9; --term-err:#ff8a80; --term-win:#7fb0ff; --term-line:#253241;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --bg:#0c1218; --surface:#141c25; --zone:#172230; --line:#26323f; --line-strong:#3c4b5c;
+  --ink:#e2e9f0; --ink-soft:#b5c2cf; --muted:#8a98a8;
+  --tunnel:#33bba9; --tunnel-soft:#123430;
+  --plain:#e2a23c; --plain-soft:#3a2c12; --egress:#a68bfb;
+  --L:#79a0f5; --L-soft:#1b2a4a;
+  --R:#e27cbc; --R-soft:#3d1a31;
+  --relay:#c3d04f; --relay-soft:#2b3010;
+  --bad:#f0716a; --bad-soft:#3d1b19; --good:#55c788; --good-soft:#143322;
+  --term-bg:#070b10; --term-line:#1d2834;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1218; --surface:#141c25; --zone:#172230; --line:#26323f; --line-strong:#3c4b5c;
+  --ink:#e2e9f0; --ink-soft:#b5c2cf; --muted:#8a98a8;
+  --tunnel:#33bba9; --tunnel-soft:#123430;
+  --plain:#e2a23c; --plain-soft:#3a2c12; --egress:#a68bfb;
+  --L:#79a0f5; --L-soft:#1b2a4a;
+  --R:#e27cbc; --R-soft:#3d1a31;
+  --relay:#c3d04f; --relay-soft:#2b3010;
+  --bad:#f0716a; --bad-soft:#3d1b19; --good:#55c788; --good-soft:#143322;
+  --term-bg:#070b10; --term-line:#1d2834;
+  color-scheme:dark}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{background:var(--bg);color:var(--ink);font-family:var(--f-display);font-size:15px;line-height:1.45}
+.app{max-width:1260px;margin:0 auto;padding-block:20px 48px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:14px}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:12px}
+h1{margin:0;font-weight:700;font-size:30px;letter-spacing:-.01em;line-height:1.05;text-wrap:balance}
+.tag{margin:4px 0 0;font-family:var(--f-mono);font-size:12.5px;color:var(--muted)}
+.tag a{color:var(--L)}
+.tabs{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:3px;gap:3px}
+.tabs button{font:600 14px var(--f-display);letter-spacing:.02em;border:0;background:transparent;color:var(--muted);padding:7px 14px;border-radius:5px;cursor:pointer}
+.tabs button[aria-selected="true"]{background:var(--ink);color:var(--bg)}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid var(--L);outline-offset:2px}
+.count{font-family:var(--f-mono);font-weight:500;font-size:12px;opacity:.8;margin-left:4px}
+
+/* terminal */
+.term{background:var(--term-bg);border-radius:10px;border:1px solid var(--term-line);overflow:hidden;color:var(--term-fg);font-family:var(--f-mono);font-size:13px}
+.term-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 12px;border-bottom:1px solid var(--term-line);color:var(--term-dim);font-size:11.5px;letter-spacing:.04em}
+.term-bar .host{color:var(--term-dim)} .term-bar .host b{color:var(--term-prompt);font-weight:600} .term-bar .host b.win{color:var(--term-win)}
+.term-bar button{font:500 11.5px var(--f-mono);background:transparent;border:1px solid var(--term-line);color:var(--term-dim);border-radius:4px;padding:2px 8px;cursor:pointer}
+.term-log{max-height:170px;min-height:60px;overflow-y:auto;padding:8px 12px 2px;white-space:pre-wrap;word-break:break-word}
+.term-log .cmd{color:var(--term-fg)} .term-log .cmd b{color:var(--term-prompt);font-weight:500} .term-log .cmd b.win{color:var(--term-win)}
+.term-log .err{color:var(--term-err)} .term-log .dim{color:var(--term-dim)} .term-log .ok{color:var(--term-prompt)}
+.term-line{display:flex;align-items:center;gap:8px;padding:8px 12px 10px}
+.prompt{color:var(--term-prompt);white-space:nowrap} .prompt.win{color:var(--term-win)}
+#cmd{flex:1;min-width:0;background:transparent;border:0;color:var(--term-fg);font:500 14px var(--f-mono);padding:4px 0;caret-color:var(--term-prompt)}
+#cmd:focus{outline:none}
+#cmd::placeholder{color:var(--term-dim)}
+.run{font:600 13px var(--f-display);letter-spacing:.04em;background:var(--term-prompt);color:var(--term-bg);border:0;border-radius:5px;padding:6px 14px;cursor:pointer}
+
+/* main */
+.main{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}
+.main>.stage{grid-column:1;grid-row:1}
+.main>.side{grid-column:2;grid-row:1/span 2}
+.main>.syntax{grid-column:1;grid-row:2}
+@media (max-width:940px){.main{grid-template-columns:minmax(0,1fr)}.main>*{grid-column:auto!important;grid-row:auto!important}}
+.stage{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:10px 12px 14px;min-width:0;display:flex;flex-direction:column;gap:10px}
+.toolbar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between}
+.tgrp{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tool{font:600 13px var(--f-display);letter-spacing:.02em;border:1px solid var(--line-strong);background:var(--bg);color:var(--ink);border-radius:5px;padding:5px 10px;cursor:pointer}
+.tool:hover:not(:disabled){border-color:var(--ink)}
+.tool:disabled{opacity:.45;cursor:default}
+.tool.danger{color:var(--bad);border-color:var(--bad);background:transparent}
+.lock{font:12px var(--f-mono);color:var(--muted)}
+.confirm{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:var(--plain-soft);border:1px solid var(--plain);border-radius:6px;padding:7px 10px;font-size:14px}
+.confirm span{flex:1 1 220px}
+.hint-click{font-family:var(--f-mono);font-size:11.5px;color:var(--muted);margin:0}
+.diagram-wrap{overflow-x:auto}
+#net{display:block;width:100%;min-width:720px;height:auto;user-select:none;-webkit-user-select:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 16px;font-family:var(--f-mono);font-size:11.5px;color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:22px;height:0;border-top:3px dashed var(--plain)}
+.sw.t{border-top:5px solid var(--tunnel)}
+.sw.e{border-top-color:var(--egress)}
+.sw.rl{border-top:2px dotted var(--relay)}
+.sw.l{width:12px;height:12px;border:1.5px solid var(--L);background:var(--L-soft);border-radius:2px}
+.sw.r{width:12px;height:12px;border:1.5px solid var(--R);background:var(--R-soft);border-radius:2px}
+.sw.x{width:12px;height:12px;border:1.5px solid var(--relay);background:var(--relay-soft);border-radius:2px}
+.sw.c{width:12px;height:12px;border:2px solid var(--ink-soft);border-radius:50%;background:var(--surface)}
+.sw.rg{width:10px;height:10px;border-radius:50%;background:var(--tunnel);box-shadow:0 0 0 2px var(--surface),0 0 0 3.5px var(--tunnel),0 0 0 5.5px var(--surface),0 0 0 7px var(--tunnel);margin:0 4px}
+.sw.n{width:12px;height:12px;border:2px solid var(--ink-soft);border-radius:50%;background:var(--surface)}
+.trace{display:flex;flex-direction:column;gap:4px;border-top:1px solid var(--line);padding-top:10px;min-height:46px}
+.steps{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px;font-family:var(--f-mono);font-size:12.5px}
+.steps li{display:flex;gap:8px;align-items:flex-start;color:var(--muted)}
+.steps .k{width:18px;flex:none;margin-top:8px;border-top:3px dashed var(--plain)}
+.steps .k.tunnel{border-top:5px solid var(--tunnel);margin-top:7px}
+.steps .k.out{border-top:3px dashed var(--egress)}
+.steps .k.event{border:0;height:8px;width:8px;margin:5px 5px 0;border-radius:50%;background:var(--ink-soft)}
+.steps li.failed .k{border-color:var(--bad)}
+.steps li.failed .k.event{background:var(--bad)}
+.steps li .no{font-size:11px;color:var(--muted);width:16px;flex:none;text-align:right;margin-top:1px}
+.steps li.cur{color:var(--ink);font-weight:500}
+.result{margin:2px 0 0;font-family:var(--f-mono);font-size:13px;font-weight:500}
+.result.ok{color:var(--good)} .result.bad{color:var(--bad)}
+.idle{color:var(--muted);font-family:var(--f-mono);font-size:12.5px;margin:0}
+.player{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end;border-top:1px solid var(--line);padding-top:10px}
+.player .field{flex:1 1 170px}
+.pbtns{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.pcount{font-family:var(--f-mono);font-size:12px;color:var(--muted);min-width:34px}
+
+/* side */
+.side{display:flex;flex-direction:column;gap:14px;min-width:0}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.card h2{margin:0;font-size:12px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.cfg{font-family:var(--f-mono);font-size:13px}
+.cfg .path{color:var(--muted);font-size:11.5px;word-break:break-word}
+.cfg .row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+select{font:500 13px var(--f-mono);color:var(--ink);background:var(--bg);border:1px solid var(--line-strong);border-radius:5px;padding:5px 6px;max-width:100%}
+.txt{font:500 13px var(--f-mono);color:var(--ink);background:var(--bg);border:1px solid var(--line-strong);border-radius:5px;padding:5px 6px;min-width:0;width:100%}
+.btn{font:600 14px var(--f-display);letter-spacing:.02em;border:1px solid var(--ink);background:var(--ink);color:var(--bg);border-radius:6px;padding:7px 14px;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--ink);border-color:var(--line-strong)}
+.field{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--muted);letter-spacing:.04em;min-width:0}
+.field select{width:100%}
+.listeners{display:flex;flex-direction:column;gap:10px}
+.lst{border-left:3px solid var(--L);padding:2px 0 2px 10px;display:flex;flex-direction:column;gap:4px;font-family:var(--f-mono);font-size:12.5px;min-width:0}
+.lst.R{border-left-color:var(--R)} .lst.relay{border-left-color:var(--relay)} .lst.fail{border-left-color:var(--bad)}
+.lst .head{font-weight:600;word-break:break-word}
+.lst .note{color:var(--muted);font-size:11.5px}
+.lst .why{color:var(--bad);font-size:11.5px}
+.chips{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.chips small{color:var(--muted);font-size:11px;margin-right:2px}
+.chip{font:500 11.5px var(--f-mono);border:1px solid var(--line-strong);background:var(--bg);color:var(--ink);border-radius:999px;padding:2px 9px;cursor:pointer}
+.chip:hover{border-color:var(--ink)}
+.empty,.hintline{color:var(--muted);font-size:13px;margin:0}
+.cardhead{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.tool.sm{font-size:12px;padding:2px 8px}
+.sess{display:flex;flex-direction:column;gap:8px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.sess:last-child{border-bottom:0;padding-bottom:0}
+.shead{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font:500 13px var(--f-mono)}
+.shead .sid{font-weight:600;color:var(--tunnel);background:var(--tunnel-soft);border-radius:3px;padding:0 6px}
+.shead .sid.relay{color:var(--relay);background:var(--relay-soft)}
+.shead .via{font-size:11.5px;color:var(--muted)}
+.shead .tool{margin-left:auto}
+.sess.off .sid{color:var(--bad);background:var(--bad-soft)}
+.sess .why{font:11.5px var(--f-mono);color:var(--bad)}
+.scmd{font:12px var(--f-mono);color:var(--ink-soft);background:var(--bg);border-radius:4px;padding:4px 6px;word-break:break-word}
+
+/* inspector */
+.insp{display:flex;flex-direction:column;gap:10px}
+.insp h3{margin:4px 0 0;font:600 11px var(--f-display);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.irow{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr) 28px;gap:6px;align-items:center}
+.srow{display:grid;grid-template-columns:66px minmax(0,1fr) 96px 28px;gap:6px;align-items:center}
+.rm{font:600 15px var(--f-display);border:1px solid var(--line-strong);background:transparent;color:var(--muted);border-radius:5px;width:28px;height:28px;cursor:pointer;padding:0}
+.rm:hover{color:var(--bad);border-color:var(--bad)}
+.warn{font:11.5px var(--f-mono);color:var(--plain);margin:-4px 0 0}
+.msg{font:12px var(--f-mono);color:var(--bad);margin:0}
+.chk{display:flex;gap:8px;align-items:center;font-size:14px;cursor:pointer}
+.me-note{font-size:13px;color:var(--tunnel);margin:0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+
+/* challenges */
+.chlist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
+.chlist button{width:100%;text-align:left;display:flex;align-items:center;gap:10px;font:500 14px var(--f-display);background:transparent;border:0;border-radius:6px;padding:6px 8px;color:var(--ink);cursor:pointer}
+.chlist button:hover{background:var(--bg)}
+.chlist button[aria-current="true"]{background:var(--bg);font-weight:700}
+.chlist .n{font-family:var(--f-mono);font-size:11.5px;color:var(--muted);width:18px}
+.chlist .dot{margin-left:auto;width:9px;height:9px;border-radius:50%;border:1.5px solid var(--line-strong);flex:none}
+.chlist .dot.done{background:var(--good);border-color:var(--good)}
+.chlist .tg{font:600 10.5px var(--f-mono);letter-spacing:.04em;padding:0 5px;border-radius:3px;white-space:nowrap}
+.tg.L{color:var(--L);background:var(--L-soft)} .tg.R{color:var(--R);background:var(--R-soft)} .tg.relay{color:var(--relay);background:var(--relay-soft)}
+.tg.S{color:var(--bad);background:var(--bad-soft)} .tg.C{color:var(--tunnel);background:var(--tunnel-soft)} .tg.P{color:var(--egress);background:var(--plain-soft)}
+.goal{margin:0;font-size:15.5px;line-height:1.45}
+.goal code,.sol code{font-family:var(--f-mono);font-size:13px;background:var(--bg);padding:1px 4px;border-radius:3px}
+.checks{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.checks li{display:flex;gap:8px;align-items:flex-start;font-family:var(--f-mono);font-size:12.5px;cursor:pointer;border-radius:6px;padding:6px 8px;background:var(--bg)}
+.checks .m{font-weight:600;width:14px;flex:none}
+.checks li.pass .m{color:var(--good)} .checks li.fail .m{color:var(--bad)}
+.checks .d{display:flex;flex-direction:column;gap:2px;min-width:0}
+.checks .x{color:var(--muted);font-size:11.5px}
+.checks .why{color:var(--bad);font-size:11.5px}
+.banner{font:600 14px var(--f-display);color:var(--good);background:var(--good-soft);border-radius:6px;padding:7px 10px;margin:0}
+details{font-size:14px}
+summary{cursor:pointer;color:var(--muted);font-weight:600}
+.sol{display:flex;flex-direction:column;gap:8px;margin-top:6px}
+.sol p{margin:0}
+.btnrow{display:flex;gap:8px;flex-wrap:wrap}
+
+/* syntax */
+.syntax{gap:12px}
+.syn-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px 20px}
+.syn{display:flex;flex-direction:column;gap:6px;min-width:0}
+.syn pre{margin:0;font:500 12.5px var(--f-mono);background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px;overflow-x:auto;white-space:pre}
+.syn pre.ex{background:var(--term-bg);color:var(--term-fg);border-color:var(--term-line)}
+.syn-tag{font:600 11.5px var(--f-mono);letter-spacing:.04em;align-self:flex-start;padding:1px 7px;border-radius:3px}
+.syn-tag.L{color:var(--L);background:var(--L-soft)} .syn-tag.R{color:var(--R);background:var(--R-soft)} .syn-tag.relay{color:var(--relay);background:var(--relay-soft)}
+
+/* import / export dialog */
+dialog{border:1px solid var(--line);border-radius:10px;background:var(--surface);color:var(--ink);padding:16px;width:min(620px,calc(100vw - 32px));max-height:calc(100vh - 48px)}
+dialog::backdrop{background:rgba(10,16,22,.45)}
+.dlg{display:flex;flex-direction:column;gap:10px}
+.dlg h2{margin:0;font-size:18px}
+.dlg p{margin:0;font-size:14px;color:var(--muted)}
+.dlg textarea{width:100%;min-height:240px;font:12px/1.4 var(--f-mono);color:var(--ink);background:var(--bg);border:1px solid var(--line-strong);border-radius:6px;padding:8px;resize:vertical}
+.dlg .file{font-size:13px;color:var(--muted)}
+
+/* svg */
+.link{stroke:var(--line-strong);stroke-width:1.4;fill:none}
+.link.nat{stroke-dasharray:5 4}
+.natlab{font:600 9.5px var(--f-mono);fill:var(--muted)}
+.node{cursor:grab;touch-action:none;outline:none}
+.dragging .node{cursor:grabbing}
+.netnode .dot{fill:var(--surface);stroke:var(--ink-soft);stroke-width:2}
+.netnode .hit{fill:transparent;stroke:none}
+.node.sel .dot,.netnode:focus-visible .dot{stroke:var(--L);stroke-width:3}
+.netlab .nn{font:600 12px var(--f-display);fill:var(--ink);letter-spacing:.04em}
+.netlab .nc{font:10.5px var(--f-mono);fill:var(--muted)}
+.netlab text{paint-order:stroke;stroke:var(--surface);stroke-width:3px;stroke-linejoin:round}
+.host rect.box{fill:var(--surface);stroke:var(--ink-soft);stroke-width:1.2}
+.node.sel rect.box,.node:focus-visible rect.box{stroke:var(--L);stroke-width:2.5}
+.host .nm{font:600 15px var(--f-display);fill:var(--ink)}
+.host .rl{font:500 10.5px var(--f-mono);fill:var(--muted)}
+.host .ip{font:500 11px var(--f-mono);fill:var(--ink)} .host .ip.sm{font-size:10px}
+.host .sv{font:10px var(--f-mono);fill:var(--muted)}
+.host .os{font:600 9px var(--f-mono);letter-spacing:.1em;fill:var(--muted)}
+.host.win .os{fill:var(--R)}
+.host.term rect.box{stroke:var(--ink);stroke-width:2.6}
+.termtab rect{fill:var(--term-bg)}
+.termtab text{font:600 10px var(--f-mono);fill:var(--term-prompt)}
+.termtab.win text{fill:var(--term-win)}
+.tube-o{stroke:var(--tunnel);stroke-opacity:.16;stroke-width:24;fill:none;stroke-linejoin:round}
+.tube-i{stroke:var(--tunnel);stroke-width:1.6;fill:none;opacity:.7;stroke-linejoin:round}
+.tube-lab{font:600 11.5px var(--f-display);fill:var(--tunnel);letter-spacing:.04em}
+.map{fill:none;stroke-width:1.7;stroke-dasharray:1.5 5;stroke-linecap:round}
+.map.L{stroke:var(--L)} .map.R{stroke:var(--R)} .map.relay{stroke:var(--relay);stroke-width:2} .map.bad{stroke:var(--bad)}
+.bdg rect{stroke-width:1.2}
+.bdg text{font:500 11px var(--f-mono)}
+.bdg.L rect{fill:var(--L-soft);stroke:var(--L)} .bdg.L text{fill:var(--L)}
+.bdg.R rect{fill:var(--R-soft);stroke:var(--R)} .bdg.R text{fill:var(--R)}
+.bdg.relay rect{fill:var(--relay-soft);stroke:var(--relay)} .bdg.relay text{fill:var(--relay)}
+.bdg.exit rect,.bdg.oneway rect{fill:var(--surface);stroke-dasharray:3 3}
+.bdg.more rect{stroke:var(--line-strong)} .bdg.more text{fill:var(--muted)}
+.bdg.fail rect{fill:var(--bad-soft);stroke:var(--bad);stroke-dasharray:3 3} .bdg.fail text{fill:var(--bad)}
+.hop{fill:none;stroke-width:3;stroke-linecap:round;stroke-linejoin:round}
+.hop.in,.hop.direct{stroke:var(--plain);stroke-dasharray:7 6}
+.hop.out{stroke:var(--egress);stroke-dasharray:7 6}
+.hop.tunnel{stroke:var(--tunnel);stroke-width:5;opacity:.9}
+.hop.failed{stroke:var(--bad);opacity:.7}
+.mk-in{fill:var(--plain)} .mk-out{fill:var(--egress)}
+.listen{fill:var(--surface);stroke-width:2.5} .listen.L{stroke:var(--L)} .listen.R{stroke:var(--R)} .listen.relay{stroke:var(--relay)}
+.lport{font:600 11px var(--f-mono);paint-order:stroke;stroke:var(--surface);stroke-width:3px} .lport.L{fill:var(--L)} .lport.R{fill:var(--R)} .lport.relay{fill:var(--relay)}
+.evt{fill:none;stroke:var(--ink);stroke-width:2;animation:evt .9s ease-out forwards}
+@keyframes evt{from{r:9px;opacity:.9}to{r:26px;opacity:0}}
+.pk circle{stroke:var(--surface);stroke-width:2}
+.pk.in circle,.pk.direct circle{fill:var(--plain)}
+.pk.out circle{fill:var(--egress)}
+.pk.tunnel circle{fill:var(--tunnel)}
+.pk.tunnel .ring{fill:none;stroke:var(--tunnel);stroke-width:2;opacity:.6}
+.pk .ring,.pk .ring2,.pk .ring3{fill:none;stroke:none}
+.pk.tunnel.l2 .ring2,.pk.tunnel.l3 .ring2,.pk.tunnel.l3 .ring3{stroke:var(--tunnel);stroke-width:2;opacity:.45}
+.hop.tunnel.l2{stroke-width:8} .hop.tunnel.l3{stroke-width:11}
+.pk.dead circle{fill:var(--bad)}
+.endmark circle{stroke-width:2}
+.endmark.ok circle{fill:var(--good-soft);stroke:var(--good)} .endmark.ok text{fill:var(--good)}
+.endmark.bad circle{fill:var(--bad-soft);stroke:var(--bad)} .endmark.bad text{fill:var(--bad)}
+.endmark text{font:700 14px var(--f-display)}
+@media (prefers-reduced-motion: reduce){.evt{display:none}}
+</style>
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}body{margin:0}</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div>
+      <h1>Final Lab</h1>
+      <p class="tag">ssh -L / -R · socat · ncat · nc · netsh portproxy · chain them all on your own network · <a href="https://justinbergman.github.io/tunnels/">Basic</a> · <a href="https://justinbergman.github.io/tunnels/advanced/">Advanced</a> · <a href="https://justinbergman.github.io/tunnels/redirect/">Redirection</a></p>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Mode">
+      <button id="tab-sandbox" role="tab" aria-selected="true">Sandbox</button>
+      <button id="tab-challenges" role="tab" aria-selected="false">Challenges<span class="count" id="solved-count"></span></button>
+    </div>
+  </header>
+
+  <section class="term" aria-label="Terminal">
+    <div class="term-bar"><span class="host" id="term-host"></span><button type="button" id="clear-log">clear</button></div>
+    <div class="term-log" id="log" aria-live="polite"></div>
+    <form class="term-line" id="cmd-form">
+      <label class="prompt" id="prompt" for="cmd"></label>
+      <input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button class="run" type="submit">Run</button>
+    </form>
+  </section>
+
+  <div class="main">
+    <section class="stage" aria-label="Network diagram">
+      <div class="toolbar">
+        <div class="tgrp" id="edit-tools">
+          <button class="tool" id="add-host" type="button">+ Host</button>
+          <button class="tool" id="add-net" type="button">+ Network</button>
+          <button class="tool" id="del-node" type="button" disabled>Delete</button>
+        </div>
+        <div class="tgrp" id="file-tools">
+          <select id="layout-pick" aria-label="Start from a layout"></select>
+          <button class="tool" id="export-btn" type="button">Export</button>
+          <button class="tool" id="import-btn" type="button">Import</button>
+        </div>
+        <span class="lock" id="lock-note" hidden></span>
+      </div>
+      <div class="confirm" id="confirm" hidden><span id="confirm-msg"></span><button class="btn" id="confirm-yes" type="button">Replace</button><button class="btn ghost" id="confirm-no" type="button">Cancel</button></div>
+      <p class="hint-click" id="hint-click"></p>
+      <div class="diagram-wrap">
+        <svg id="net" viewBox="0 0 1000 420" role="group" aria-label="Network diagram">
+          <defs>
+            <marker id="m-in" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="mk-in" d="M0 0 L10 5 L0 10 z"/></marker>
+            <marker id="m-out" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="mk-out" d="M0 0 L10 5 L0 10 z"/></marker>
+          </defs>
+          <g id="static"></g>
+          <g id="trace"></g>
+        </svg>
+      </div>
+      <div class="legend">
+        <span><i class="sw n"></i>network</span>
+        <span><i class="sw"></i>plaintext TCP to a listener or service</span>
+        <span><i class="sw t"></i>inside SSH (encrypted; a tunnel inside a tunnel is drawn narrower)</span>
+        <span><i class="sw rg"></i>rings on a packet = layers of SSH</span>
+        <span><i class="sw e"></i>tunnel exit → next hop</span>
+        <span><i class="sw rl"></i>redirector → its target</span>
+        <span><i class="sw c"></i>listening port (inside a box = 127.0.0.1 only)</span>
+        <span><i class="sw l"></i>-L</span>
+        <span><i class="sw r"></i>-R</span>
+        <span><i class="sw x"></i>socat · ncat · nc · netsh</span>
+      </div>
+      <div class="player">
+        <label class="field">Packet starts on<select id="t-from"></select></label>
+        <label class="field">Sent to<select id="t-to"></select></label>
+        <div class="pbtns">
+          <button class="btn" id="p-send" type="button">Send packet</button>
+          <button class="btn ghost" id="p-step" type="button">Step ▸</button>
+          <button class="btn ghost" id="p-reset" type="button">Reset</button>
+          <span class="pcount" id="p-count"></span>
+        </div>
+      </div>
+      <div class="trace">
+        <p class="idle" id="idle">Choose where the packet starts and where it goes, then send it or step through it.</p>
+        <ol class="steps" id="steps"></ol>
+        <p class="result" id="result"></p>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div id="panel-sandbox" class="side">
+        <div class="card">
+          <h2 id="insp-title">Edit the network</h2>
+          <div class="insp" id="insp"></div>
+        </div>
+      </div>
+
+      <div id="panel-challenges" class="side" hidden>
+        <div class="card">
+          <h2>Challenges</h2>
+          <ul class="chlist" id="chlist"></ul>
+        </div>
+        <div class="card">
+          <h2 id="ch-title"></h2>
+          <p class="goal" id="ch-goal"></p>
+          <div class="btnrow"><button class="btn" id="ch-check" type="button">Check</button><button class="btn ghost" id="ch-reset" type="button">Reset</button></div>
+          <p class="banner" id="ch-banner" hidden>Solved.</p>
+          <ul class="checks" id="ch-results"></ul>
+          <details id="ch-hint"><summary>Hint</summary><div class="sol"><p id="ch-hint-text"></p></div></details>
+          <details id="ch-sol"><summary>Solution</summary><div class="sol"><div id="ch-sol-text"></div><div class="btnrow"><button class="btn ghost" id="ch-apply" type="button">Apply solution</button></div></div></details>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="cardhead"><h2>Running</h2><button class="tool sm" id="stop-all" type="button" hidden>Stop all</button></div>
+        <div class="listeners" id="running"></div>
+      </div>
+
+      <div class="card cfg">
+        <h2>sshd_config</h2>
+        <div class="row" id="cfg-pick-row"><label for="cfg-host">Server</label><select id="cfg-host"></select></div>
+        <span class="path" id="cfg-path"></span>
+        <div id="cfg-rows">
+          <div class="row"><label for="gp">GatewayPorts</label>
+            <select id="gp"><option>no</option><option>yes</option><option>clientspecified</option></select></div>
+          <div class="row" style="margin-top:8px"><label for="atf">AllowTcpForwarding</label>
+            <select id="atf"><option>yes</option><option>local</option><option>remote</option><option>no</option></select></div>
+        </div>
+      </div>
+
+      <div id="panel-sandbox-2" class="side">
+        <div class="card">
+          <h2>Examples · Final layout</h2>
+          <select id="examples" aria-label="Load an example command"></select>
+        </div>
+      </div>
+    </aside>
+
+    <section class="card syntax" aria-label="Syntax reference">
+      <h2>Syntax reference</h2>
+      <div class="syn-grid">
+        <div class="syn">
+          <span class="syn-tag L">ssh -L local forward</span>
+          <pre>ssh user@ssh_server -L [bind_address:]listen_port:dest_ip:dest_port</pre>
+          <pre class="ex">ssh alex@203.0.113.10 -L 8080:10.0.0.50:8080</pre>
+        </div>
+        <div class="syn">
+          <span class="syn-tag R">ssh -R remote forward</span>
+          <pre>ssh user@ssh_server -R [bind_address:]listen_port:dest_ip:dest_port</pre>
+          <pre class="ex">ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000</pre>
+        </div>
+        <div class="syn">
+          <span class="syn-tag relay">socat · Linux</span>
+          <pre>socat TCP-LISTEN:&lt;port&gt;[,bind=&lt;addr&gt;] TCP:&lt;host&gt;:&lt;port&gt;</pre>
+          <pre class="ex">socat TCP-LISTEN:8080 TCP:10.0.0.50:8080</pre>
+        </div>
+        <div class="syn">
+          <span class="syn-tag relay">ncat · Linux</span>
+          <pre>ncat -l [&lt;addr&gt;] &lt;port&gt; --sh-exec "ncat &lt;host&gt; &lt;port&gt;"</pre>
+          <pre class="ex">ncat -l 5432 --sh-exec "ncat 10.0.0.50 5432"</pre>
+        </div>
+        <div class="syn">
+          <span class="syn-tag relay">nc + named pipe · Linux</span>
+          <pre>mkfifo &lt;pipe&gt;
+nc -l &lt;port&gt; &lt; &lt;pipe&gt; | nc &lt;host&gt; &lt;port&gt; &gt; &lt;pipe&gt;</pre>
+          <pre class="ex">mkfifo /tmp/relay
+nc -l 15432 &lt; /tmp/relay | nc 10.0.0.50 5432 &gt; /tmp/relay</pre>
+        </div>
+        <div class="syn">
+          <span class="syn-tag relay">netsh portproxy · Windows</span>
+          <pre>netsh interface portproxy add v4tov4 listenport=&lt;p&gt; [listenaddress=&lt;addr&gt;] connectport=&lt;p&gt; connectaddress=&lt;host&gt;</pre>
+          <pre class="ex">netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50</pre>
+        </div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<dialog id="io-dlg" aria-labelledby="io-title">
+  <form class="dlg" method="dialog" id="io-form">
+    <h2 id="io-title"></h2>
+    <p id="io-help"></p>
+    <textarea id="io-text" spellcheck="false" aria-labelledby="io-title"></textarea>
+    <label class="file" id="io-file-wrap">Or choose a .json file <input type="file" id="io-file" accept=".json,application/json"></label>
+    <p class="msg" id="io-msg"></p>
+    <div class="btnrow">
+      <button class="btn" id="io-main" type="button"></button>
+      <button class="btn ghost" id="io-dl" type="button">Download .json</button>
+      <button class="btn ghost" id="io-close" type="button">Close</button>
+    </div>
+  </form>
+</dialog>
+
+<script>
+(function(){
+const NS='http://www.w3.org/2000/svg';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function el(tag,a,parent){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(parent)parent.appendChild(e);return e;}
+function tx(parent,x,y,s,cls,anchor){const t=el('text',{x,y,class:cls,'text-anchor':anchor||'middle'},parent);t.textContent=s;return t;}
+const clone=o=>JSON.parse(JSON.stringify(o));
+const uid=()=>Math.random().toString(36).slice(2,8);
+const cut=(s,n)=>s.length>n?s.slice(0,n-1)+'…':s;
+const r1=v=>Math.round(v*10)/10;
+const poly=pts=>pts.map((p,i)=>(i?'L':'M')+r1(p.x)+' '+r1(p.y)).join(' ');
+
+/* ---------- sample layouts ---------- */
+// Networks are draggable nodes; each host attaches to networks through interfaces.
+// An interface with no IP is outbound-only (behind NAT): the host can reach others there, nobody can address it.
+// Every host has an OS: Linux hosts run ssh, socat, ncat and nc; Windows hosts run ssh and netsh portproxy.
+const LAYOUTS={
+  final:{name:'Final: mixed network',topo:{
+    networks:[
+      {id:'home',name:'Home LAN',cidr:'192.168.1.0/24',x:100,y:70},
+      {id:'inet',name:'Internet',cidr:'203.0.113.0/24',x:400,y:70},
+      {id:'corp',name:'Corp internal',cidr:'10.0.0.0/24',x:720,y:70},
+      {id:'dmz',name:'DMZ',cidr:'172.16.0.0/24',x:880,y:540}],
+    hosts:[
+      {id:'laptop',name:'laptop',role:'student',os:'linux',x:240,y:230,ifaces:[{net:'home',ip:'192.168.1.20'},{net:'inet',ip:''}],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null},
+      {id:'bastion',name:'bastion',role:'jump host',os:'linux',x:560,y:230,ifaces:[{net:'inet',ip:'203.0.113.10'},{net:'corp',ip:'10.0.0.1'}],services:[{port:9090,name:'admin',bind:'lo'}],sshd:{port:22,gp:'no',atf:'yes'}},
+      {id:'appsrv',name:'appsrv',role:'server',os:'linux',x:880,y:230,ifaces:[{net:'corp',ip:'10.0.0.50'}],services:[{port:8080,name:'web UI',bind:'all'},{port:5432,name:'postgres',bind:'all'}],sshd:null},
+      {id:'winrelay',name:'winrelay',role:'jump host',os:'windows',x:720,y:430,ifaces:[{net:'corp',ip:'10.0.0.2'},{net:'dmz',ip:'172.16.0.1'}],services:[],sshd:null},
+      {id:'dmzsrv',name:'dmzsrv',role:'server',os:'linux',x:1040,y:430,ifaces:[{net:'dmz',ip:'172.16.0.50'}],services:[{port:3000,name:'internal app',bind:'all'},{port:9100,name:'metrics',bind:'lo'}],sshd:{port:22,gp:'no',atf:'yes'}}]}},
+  classic:{name:'Classic: one bastion',topo:{
+    networks:[
+      {id:'home',name:'Home LAN',cidr:'192.168.1.0/24',x:205,y:70},
+      {id:'uplink',name:'Uplink',cidr:'203.0.113.0/24',x:500,y:70},
+      {id:'corp',name:'Corp internal',cidr:'10.0.0.0/24',x:795,y:70}],
+    hosts:[
+      {id:'coworker',name:'coworker',role:'LAN',os:'linux',x:95,y:230,ifaces:[{net:'home',ip:'192.168.1.30'}],services:[{port:8000,name:'file share',bind:'all'}],sshd:null},
+      {id:'laptop',name:'laptop',role:'student',os:'linux',x:315,y:230,ifaces:[{net:'home',ip:'192.168.1.20'},{net:'uplink',ip:''}],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null},
+      {id:'bastion',name:'bastion',role:'jump host',os:'linux',x:685,y:230,ifaces:[{net:'uplink',ip:'203.0.113.10'},{net:'corp',ip:'10.0.0.1'}],services:[{port:9090,name:'admin',bind:'lo'}],sshd:{port:22,gp:'no',atf:'yes'}},
+      {id:'intranet',name:'intranet',role:'server',os:'linux',x:905,y:230,ifaces:[{net:'corp',ip:'10.0.0.20'}],services:[{port:80,name:'wiki',bind:'all'},{port:5432,name:'postgres',bind:'all'}],sshd:null}]}},
+  blank:{name:'Blank: laptop only',topo:{
+    networks:[{id:'home',name:'Home LAN',cidr:'192.168.1.0/24',x:320,y:70}],
+    hosts:[{id:'laptop',name:'laptop',role:'student',os:'linux',x:320,y:230,ifaces:[{net:'home',ip:'192.168.1.20'}],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null}]}}
+};
+
+/* ---------- topology queries ---------- */
+let T=null;   // the topology on screen (sandbox map or the challenge layout)
+const H=id=>T.hosts.find(h=>h.id===id);
+const N=id=>T.networks.find(n=>n.id===id);
+const nm=id=>{const h=H(id);return h?h.name:id;};
+const isWin=id=>!!H(id)&&H(id).os==='windows';
+const hostIPs=id=>H(id).ifaces.filter(i=>i.ip).map(i=>i.ip);
+const onNet=(id,net)=>!!H(id)&&H(id).ifaces.some(i=>i.net===net);
+function addrOwner(ip){for(const h of T.hosts)for(const i of h.ifaces)if(i.ip&&i.ip===ip)return {host:h.id,net:i.net};return null;}
+function services(id){const h=H(id),s={};h.services.forEach(v=>s[v.port]=v);if(h.sshd)s[h.sshd.port]={port:h.sshd.port,name:'sshd',bind:'all',ssh:true};return s;}
+const svcAt=(id,port)=>services(id)[port];
+// A listener (or service) bound to `scope` accepts a connection that arrived on `iface`: 'lo' or the IP it was sent to.
+const scopeAllows=(scope,iface)=>scope==='all'||scope===iface;
+const scopeIP=s=>s==='lo'?'127.0.0.1':s==='all'?'0.0.0.0':s;
+// A network both hosts are on, where `b` has an address.
+function sharedNet(a,b){for(const i of H(a).ifaces)if(H(b).ifaces.some(j=>j.net===i.net&&j.ip))return i.net;return null;}
+// The address `from` would naturally use for `host`: loopback for itself, otherwise its address on a shared network.
+function natAddr(from,host){
+  if(from===host) return '127.0.0.1';
+  const n=sharedNet(from,host);
+  if(n) return H(host).ifaces.find(i=>i.net===n&&i.ip).ip;
+  return hostIPs(host)[0]||'0.0.0.0';
+}
+// Name lookup from `resolver`'s point of view: hosts it shares a network with, plus itself.
+function resolve(name,resolver){
+  const n=String(name).toLowerCase();
+  if(['localhost','127.0.0.1','::1'].includes(n)) return {host:resolver,iface:'lo',ip:'127.0.0.1'};
+  if(/^\d{1,3}(\.\d{1,3}){3}$/.test(n)){const o=addrOwner(n);return o?{host:o.host,net:o.net,iface:n,ip:n}:{host:null,ip:n};}
+  const h=T.hosts.find(x=>x.name.toLowerCase()===n);
+  if(h&&h.id===resolver){const i=h.ifaces.find(x=>x.ip);return i?{host:h.id,net:i.net,iface:i.ip,ip:i.ip}:{host:h.id,iface:'lo',ip:'127.0.0.1'};}
+  if(h){const net=sharedNet(resolver,h.id);if(net){const ip=h.ifaces.find(i=>i.net===net&&i.ip).ip;return {host:h.id,net,iface:ip,ip};}}
+  return {err:`Could not resolve hostname ${name}: Name or service not known`};
+}
+// The interface a connection from `from` arrives on, or null when there's no route.
+function reach(from,r){
+  if(!r.host) return null;
+  if(r.host===from) return r.iface;
+  return onNet(from,r.net)?r.iface:null;
+}
+// Where a connection from `from` to a typed name or address lands. 127.0.0.1 always means the sender itself.
+function locate(from,name){
+  const r=resolve(name,from);
+  if(r.err) return {host:null,addr:String(name),err:r.err,route:false};
+  const addr=r.iface==='lo'?'127.0.0.1':r.ip;
+  if(!r.host) return {host:null,addr,route:false};
+  const i=reach(from,r);
+  return {host:r.host,addr,iface:i===null?r.iface:i,net:r.net,route:i!==null};
+}
+
+/* ---------- addresses ---------- */
+const ipRe=/^(25[0-5]|2[0-4]\d|1?\d?\d)(\.(25[0-5]|2[0-4]\d|1?\d?\d)){3}$/;
+const ip2n=ip=>ip.split('.').reduce((a,b)=>a*256+(+b),0);
+const n2ip=n=>[24,16,8,0].map(s=>Math.floor(n/2**s)%256).join('.');
+function cidrParts(c){
+  const m=/^([\d.]+)\/(\d{1,2})$/.exec(String(c||'').trim());
+  if(!m||!ipRe.test(m[1])||+m[2]>30||+m[2]<8) return null;
+  const bits=+m[2],size=2**(32-bits);
+  return {base:Math.floor(ip2n(m[1])/size)*size,size,bits};
+}
+const normCidr=p=>n2ip(p.base)+'/'+p.bits;
+function inCidr(ip,c){const p=cidrParts(c);if(!p||!ipRe.test(ip))return false;const n=ip2n(ip);return n>p.base&&n<p.base+p.size-1;}
+const usableIP=v=>ipRe.test(v)&&!v.startsWith('127.')&&v!=='0.0.0.0';
+function nextIP(net){
+  const p=cidrParts(N(net).cidr);if(!p) return '';
+  const used=new Set(T.hosts.flatMap(h=>h.ifaces.map(i=>i.ip)));
+  for(let k=p.size>32?10:1;k<p.size-1;k++){const ip=n2ip(p.base+k);if(!used.has(ip)) return ip;}
+  return '';
+}
+const toPort=s=>/^\d+$/.test(String(s))&&+s>=1&&+s<=65535?+s:0;
+
+/* ---------- state ---------- */
+// Everything that runs gets one job number (#N): SSH sessions and redirectors alike.
+const state={mode:'sandbox',ch:0,sessions:[],reds:[],fifos:{},sel:null,term:'laptop',cfgHost:null,sandbox:null};
+let nextId=1;
+const sess=id=>state.sessions.find(s=>s.id===id);
+const redById=id=>state.reds.find(r=>r.id===id);
+const liveSessions=()=>state.sessions.filter(s=>s.conn);
+const liveTunnels=()=>liveSessions().flatMap(s=>s.tunnels.filter(t=>t.ok));
+const fifosOf=host=>state.fifos[host]||(state.fifos[host]=new Set());
+const userOf=host=>host==='laptop'?'alex':isWin(host)?'Administrator':'ops';
+const TOOLNAME={socat:'socat',ncat:'ncat',ncpipe:'nc',netsh:'netsh portproxy'};
+const toolName=t=>TOOLNAME[t]||t;
+const TOOLOS={socat:'linux',ncat:'linux',ncpipe:'linux',netsh:'windows'};
+// Every socket listening on a host: its services (sshd included), SSH forward listeners and redirectors.
+function taken(host){
+  return [...Object.values(services(host)).map(s=>({port:s.port,scope:s.bind})),
+    ...liveTunnels().filter(t=>t.lhost===host).map(t=>({port:t.lport,scope:t.scope})),
+    ...state.reds.filter(r=>r.host===host).map(r=>({port:r.lport,scope:r.scope}))];
+}
+const conflict=(list,port,scope)=>list.some(u=>u.port===port&&(u.scope==='all'||scope==='all'||u.scope===scope));
+// The listeners at host:port that a connection could hit: SSH -L/-R listeners and redirectors.
+function listenersAt(host,port){
+  return [...liveTunnels().filter(t=>t.lhost===host&&t.lport===port).map(t=>({t,scope:t.scope})),
+    ...state.reds.filter(r=>r.host===host&&r.lport===port).map(r=>({r,scope:r.scope}))];
+}
+
+/* ---------- ssh command parsing ---------- */
+const USAGE='usage: ssh [-fgNT] [-L [bind_address:]port:host:hostport] [-R [bind_address:]port:host:hostport] [-p port] [-o option] [user@]hostname';
+function spec(v,c){
+  const parts=v.split(':');
+  const bad={err:`Bad ${c==='L'?'local':'remote'} forwarding specification '${v}'`};
+  let bind=null,lp,dh,dp;
+  if(parts.length===4)[bind,lp,dh,dp]=parts;
+  else if(parts.length===3)[lp,dh,dp]=parts;
+  else if(c==='R'&&parts.length<=2) return {err:`-R ${v}: reverse SOCKS and socket forwarding aren't simulated. Use -R [bind_address:]port:host:hostport`};
+  else return bad;
+  const L=toPort(lp),D=toPort(dp);
+  if(!L||!D||!dh) return bad;
+  return {type:c,raw:v,bind,lport:L,dhost:dh,dport:D};
+}
+function parse(cmd){
+  const p={sudo:false,flags:new Set(),opts:{},fw:[],user:null,host:null,port:22,errors:[],warns:[],fatal:false};
+  const t=cmd.trim().split(/\s+/).filter(Boolean);
+  if(!t.length){p.fatal=true;return p;}
+  if(t[0]==='sudo'){p.sudo=true;t.shift();}
+  if(!/^ssh(\.exe)?$/i.test(t[0]||'')){p.fatal=true;p.errors.push(`${t[0]||'sudo'}: not an ssh command`);return p;}
+  t.shift();
+  let remote=false;
+  for(let i=0;i<t.length&&!p.fatal;i++){
+    const a=t[i];
+    if(remote) continue;
+    if(a[0]==='-'&&a.length>1){
+      for(let j=1;j<a.length;j++){
+        const c=a[j];
+        if('LRDplJioFWbcemESw'.includes(c)){
+          let v=a.slice(j+1);
+          if(v===''){i++;v=t[i];}
+          if(v===undefined){p.errors.push(`option requires an argument -- ${c}`,USAGE);p.fatal=true;break;}
+          option(p,c,v);break;
+        } else if('NfgTqvCn46AaxXtkKMsVyG'.includes(c)) p.flags.add(c);
+        else {p.errors.push(`unknown option -- ${c}`,USAGE);p.fatal=true;break;}
+      }
+    } else if(!p.host){
+      const at=a.lastIndexOf('@');
+      if(at>=0){p.user=a.slice(0,at);p.host=a.slice(at+1);} else p.host=a;
+    } else remote=true;
+  }
+  if(remote) p.warns.push('(remote command ignored by this simulator)');
+  return p;
+}
+function option(p,c,v){
+  if(c==='L'||c==='R'){const f=spec(v,c);if(f.err){p.errors.push(f.err);p.fatal=true;}else p.fw.push(f);}
+  else if(c==='p'){const n=toPort(v);if(!n){p.errors.push(`Bad port '${v}'`);p.fatal=true;}else p.port=n;}
+  else if(c==='l') p.user=v;
+  else if(c==='D') p.warns.push(`-D ${v}: dynamic (SOCKS) forwarding isn't simulated here`);
+  else if(c==='J') p.warns.push(`-J ${v}: jump hosts aren't simulated. Chain a -L to the next sshd instead`);
+  else if(c==='o'){
+    const m=v.split('='),k=(m[0]||'').toLowerCase(),val=(m[1]||'').toLowerCase();
+    if(k==='exitonforwardfailure'||k==='gatewayports') p.opts[k]=val;
+    else p.warns.push(`-o ${v}: ignored by this simulator`);
+  } else p.warns.push(`-${c} ${v}: ignored by this simulator`);
+}
+
+/* ---------- SSH sessions ---------- */
+// Which address a bind_address means on `host`.
+function hostScope(host,b){
+  if(b===''||b==='*'||b==='0.0.0.0') return 'all';
+  if(b==='localhost'||b==='127.0.0.1') return 'lo';
+  return hostIPs(host).includes(b)?b:null;
+}
+// The hops an SSH connection's own TCP stream takes, built from the trace of connecting to sshd.
+// Each hop goes host a → host b over one network; `layers` lists the SSH sessions wrapping it, outermost first.
+// Hops through redirectors are plain TCP, so only this session's own encryption wraps them.
+function segsFrom(tr,id){
+  const segs=[];
+  tr.steps.forEach(s=>{
+    if(s.kind==='tunnel') segs.push({a:s.hop.a,b:s.hop.b,net:s.hop.net,layers:[...s.hop.layers,id],relay:s.hop.relay||null});
+    else if(s.kind!=='event'&&!s.failed&&s.a!==s.b) segs.push({a:s.a,b:s.b,net:s.net,layers:[id],relay:s.red?`${toolName(s.red.tool)} #${s.red.id}`:null});
+  });
+  return segs;
+}
+const revSegs=segs=>segs.slice().reverse().map(h=>({...h,a:h.b,b:h.a}));
+
+// Run an ssh command on `client`. The SSH connection is an ordinary TCP connection, so it can run through
+// earlier tunnels and through redirectors.
+function simulate(cmd,id,client){
+  const p=parse(cmd),log=[],S={id,client,cmd,p,conn:false,tunnels:[],log,user:p.user||userOf(client),chan:2,segs:[],via:[],viaReds:[],depth:0};
+  if(p.fatal){p.errors.forEach(e=>log.push({c:'err',t:e}));S.why=p.errors[0]||'';return S;}
+  if(p.sudo&&isWin(client)){log.push({c:'err',t:`sudo: this Windows shell already runs as Administrator`});S.why='sudo on Windows';return S;}
+  p.warns.forEach(w=>log.push({c:'dim',t:w}));
+  if(!p.host){log.push({c:'err',t:USAGE});S.why='No host given';return S;}
+  const r=resolve(p.host,client);
+  if(r.err){log.push({c:'err',t:'ssh: '+r.err});S.why=r.err;return S;}
+  const addr=r.iface==='lo'?'127.0.0.1':r.ip;
+  if(!r.host){log.push({c:'err',t:`ssh: connect to host ${addr} port ${p.port}: Connection timed out`},{c:'dim',t:`(no host in this network has the address ${addr})`});S.why=`No host has the address ${addr}`;return S;}
+  const tr=trace(client,addr,p.port);
+  const relayed=tr.steps.some(s=>s.kind==='tunnel'||s.red);
+  const fail=(lines,why)=>{tr.out.forEach(o=>log.push({c:'err',t:o}));lines.forEach(l=>log.push(l));S.why=why;return S;};
+  if(tr.stalled) return fail([{c:'err',t:'Connection timed out during banner exchange'},{c:'dim',t:`(${tr.reason})`}],'A forward-only nc pipe on the path: no reply comes back');
+  if(!tr.ok){
+    if(relayed&&tr.connected) return fail([{c:'err',t:'kex_exchange_identification: Connection closed by remote host'},{c:'err',t:`Connection closed by ${addr} port ${p.port}`},{c:'dim',t:`(${tr.reason})`}],tr.reason);
+    return fail([{c:'err',t:`ssh: connect to host ${addr} port ${p.port}: Connection ${/refused/i.test(tr.reason)?'refused':'timed out'}`},{c:'dim',t:`(${tr.reason})`}],tr.reason);
+  }
+  const svc=svcAt(tr.final.host,tr.final.port);
+  if(!svc.ssh) return fail([{c:'err',t:'kex_exchange_identification: Connection closed by remote host'},{c:'dim',t:`(${svc.name} on ${nm(tr.final.host)}:${tr.final.port} isn't an SSH server)`}],`${svc.name} isn't an SSH server`);
+  const srv=tr.final.host,cfg=H(srv).sshd;
+  S.conn=true;S.server=srv;S.addr=addr;S.port=tr.final.port;
+  S.entry=relayed?`${addr}:${p.port}`:'';
+  S.segs=segsFrom(tr,id);
+  S.via=[...new Set(S.segs.flatMap(h=>h.layers))].filter(x=>x!==id);
+  S.viaReds=[...new Set(tr.steps.filter(s=>s.red&&!s.failed).map(s=>s.red.id))];
+  S.depth=Math.max(0,...S.segs.map(h=>h.layers.length-1));
+  log.push({c:'dim',t:`Authenticated to ${addr} ([${addr}]:${p.port}) using "publickey".`});
+  const through=[...S.via.map(v=>`SSH #${v}`),...S.viaReds.map(v=>{const x=redById(v);return `${toolName(x.tool)} #${v} on ${nm(x.host)}`;})];
+  if(through.length) log.push({c:'dim',t:`(this SSH connection reaches ${nm(srv)} through ${through.join(' and ')})`});
+  const used={[client]:taken(client)};used[srv]=used[srv]||taken(srv);
+  const gw=p.flags.has('g')||p.opts.gatewayports==='yes';
+  const root=p.sudo||isWin(client);
+  let anyFail=false;
+  for(const f of p.fw){
+    const t={sid:id,type:f.type,raw:f.raw,reqBind:f.bind,lport:f.lport,dhost:f.dhost,dport:f.dport,ok:false};
+    if(f.type==='L'){
+      t.lhost=client;t.far=srv;
+      const scope=f.bind===null?(gw?'all':'lo'):hostScope(client,f.bind);
+      const shownBind=f.bind===null?(gw?'0.0.0.0':'127.0.0.1'):(f.bind===''||f.bind==='*'?'0.0.0.0':f.bind);
+      let why=null;
+      if(scope===null) why='Cannot assign requested address';
+      else if(f.lport<1024&&!root) why='Permission denied';
+      else if(conflict(used[client],f.lport,scope)) why='Address already in use';
+      if(why){
+        log.push({c:'err',t:`bind [${shownBind}]:${f.lport}: ${why}`},{c:'err',t:`channel_setup_fwd_listener_tcpip: cannot listen to port: ${f.lport}`},{c:'err',t:'Could not request local forwarding.'});
+        t.why=why==='Permission denied'?`Ports below 1024 need root on ${nm(client)} (sudo)`:why==='Address already in use'?`Port ${f.lport} is already in use on ${nm(client)}`:`${f.bind} isn't an address on ${nm(client)}`;
+        anyFail=true;
+      } else {t.ok=true;t.scope=scope;used[client].push({port:f.lport,scope});}
+    } else {
+      t.lhost=srv;t.far=client;
+      const scope=cfg.gp==='no'?'lo':cfg.gp==='yes'?'all':(f.bind===null?'lo':hostScope(srv,f.bind));
+      let why=null;
+      if(cfg.atf==='no'||cfg.atf==='local') why=`sshd refuses remote forwarding (AllowTcpForwarding ${cfg.atf})`;
+      else if(scope===null) why=`${f.bind} isn't an address on ${nm(srv)}`;
+      else if(f.lport<1024&&S.user!=='root'&&!isWin(srv)) why=`Ports below 1024 on ${nm(srv)} need a root login`;
+      else if(conflict(used[srv],f.lport,scope)) why=`Port ${f.lport} is already in use on ${nm(srv)}`;
+      if(why){log.push({c:'err',t:`Warning: remote port forwarding failed for listen port ${f.lport}`});t.why=why;anyFail=true;}
+      else {
+        t.ok=true;t.scope=scope;used[srv].push({port:f.lport,scope});
+        if(f.bind!==null&&cfg.gp!=='clientspecified'){
+          const req=f.bind===''||f.bind==='*'?'0.0.0.0':f.bind;
+          if(req!==scopeIP(scope)){
+            t.note=`asked for ${req}, sshd bound ${scopeIP(scope)} (GatewayPorts ${cfg.gp})`;t.asked=req;
+            log.push({c:'dim',t:`# ${nm(srv)} sshd: GatewayPorts ${cfg.gp}, so -R ${f.lport} is bound to ${scopeIP(scope)}, not ${req}`});
+          }
+        }
+      }
+    }
+    S.tunnels.push(t);
+  }
+  if(anyFail&&p.opts.exitonforwardfailure==='yes'){
+    log.push({c:'dim',t:'ssh exited: ExitOnForwardFailure=yes'});
+    S.conn=false;S.exited=true;S.why='Exited: ExitOnForwardFailure=yes';S.tunnels.forEach(t=>t.ok=false);
+    return S;
+  }
+  log.push({c:'ok',t:`[#${id}] ${nm(client)} → ${nm(srv)}: connected, running in the background`});
+  return S;
+}
+
+/* ---------- a connection attempt, as a list of stages ---------- */
+// The walk follows the connection through every listener it meets: an SSH -L/-R listener carries it through
+// the tunnel and out of the far end; a redirector opens a new plaintext connection to its target. Either can
+// lead into the next listener, so any mix of them chains.
+function hopLabel(h,S,type){
+  const sid=S.id,outer=h.layers.filter(x=>x!==sid);
+  if(outer.length) return `The data crosses ${nm(h.a)} → ${nm(h.b)} inside SSH #${sid}, which itself travels inside SSH #${outer.join(' and #')}: ${h.layers.length} layers of encryption.`;
+  return `The data crosses ${nm(h.a)} → ${nm(h.b)} encrypted inside SSH #${sid}.${type==='R'&&h.b===S.client?' That\'s the opposite way to how the connection was opened.':''}`;
+}
+function transitLabel(h,n,sid){
+  const rm=h.layers.filter(x=>!n.layers.includes(x)),add=n.layers.filter(x=>!h.layers.includes(x));
+  if(!rm.length&&!add.length&&h.relay) return `${h.relay} on ${nm(h.b)} passes SSH #${sid}'s encrypted bytes on to ${nm(n.b)} as they are. It never sees inside them.`;
+  const did=[rm.length?`removes SSH #${rm.join(' and #')}'s layer`:'',add.length?`wraps the bytes in SSH #${add.join(' and #')}`:''].filter(Boolean).join(' and ')||'relays the bytes';
+  const left=n.layers.length===1?` Only SSH #${sid}'s encryption is left, so to ${nm(h.b)} it looks like ordinary TCP heading for ${nm(n.b)}.`:'';
+  return `${nm(h.b)} ${did}, then sends SSH #${sid}'s still-encrypted bytes on to ${nm(n.b)}.${left}`;
+}
+function trace(from,addr,port){
+  const ctx={steps:[],out:[],seen:new Set()};
+  const r=walk(from,addr,port,ctx,0,null);
+  const steps=ctx.steps;
+  let ok=r.ok,reason=r.reason,stalled=false;
+  if(ok){
+    const svc=svcAt(r.final.host,r.final.port),through=[];
+    steps.forEach(s=>{
+      if(s.failed) return;
+      const w=s.lt?`SSH #${s.lt.sid} (-${s.lt.type})`:s.red?`${toolName(s.red.tool)} on ${nm(s.red.host)}`:null;
+      if(w&&!through.includes(w)) through.push(w);
+    });
+    reason=`Reached ${svc.name} on ${nm(r.final.host)}:${r.final.port}${through.length?' through '+through.join(', then '):' directly'}`;
+    if(steps.some(s=>s.oneway)){
+      ok=false;stalled=true;
+      reason=`The request reached ${svc.name} on ${nm(r.final.host)}:${r.final.port}, but a forward-only nc pipe gives the reply no way back, so the session stalls`;
+    }
+  }
+  return {ok,reason,final:r.final,steps,out:ctx.out,from,addr,port,stalled,connected:!!r.connected};
+}
+// `exit` is the SSH forward whose far end this connection leaves from (drawn from the tunnel's end).
+function walk(from,addr,port,ctx,depth,exit){
+  const steps=ctx.steps,D=locate(from,addr),host=D.host,a=D.addr;
+  const fail=(reason,connected)=>({ok:false,reason,connected:!!connected});
+  const opener=exit?`${nm(from)} opens a new TCP connection to ${a}:${port}`:`${nm(from)} connects to ${a}:${port}`;
+  if(D.err){steps.push({kind:'event',failed:true,label:`${nm(from)} can't resolve "${addr}".`});return fail(`${nm(from)} can't resolve "${addr}"`);}
+  if(!host){steps.push({kind:'event',failed:true,label:`${opener}, but no host in this network has that address.`});return fail(`No host in this network has the address ${a}`);}
+  const where=host===from&&a!=='127.0.0.1'?` (${nm(from)}'s own address, not loopback)`:'';
+  const here=listenersAt(host,port);
+  // Two listeners can share a port on different addresses; pick the one bound to the address used.
+  const L=here.find(x=>scopeAllows(x.scope,D.iface))||here[0];
+  const base={kind:exit?'out':L?'in':'direct',a:from,b:host,net:D.net,exit:exit||null};
+  if(L){
+    const what=L.t?`the -${L.t.type} listener of SSH #${L.t.sid}`:`the ${toolName(L.r.tool)} listener #${L.r.id}`;
+    const s1={...base,lt:L.t||null,red:L.r||null,oneway:!!(L.r&&L.r.oneway),label:`${opener}${where}, ${what} on ${nm(host)}. Plaintext.`};
+    if(!D.route){s1.failed=true;s1.stopAt=.5;steps.push(s1);return fail(`${a} isn't reachable from ${nm(from)}: they share no network`);}
+    if(!scopeAllows(L.scope,D.iface)){s1.failed=true;s1.stopAt=.9;steps.push(s1);return fail(`Connection refused: ${what} is bound to ${scopeIP(L.scope)}:${port}, not ${a}:${port}`);}
+    steps.push(s1);
+    const key=host+':'+port;
+    if(ctx.seen.has(key)||depth>14){steps.push({kind:'event',failed:true,label:`The path comes back to ${nm(host)}:${port}, a listener it already went through: a forwarding loop.`});return fail('Forwarding loop: the path comes back to a listener it already used',true);}
+    ctx.seen.add(key);
+    if(L.t) return viaTunnel(L.t,ctx,depth);
+    const r=L.r;
+    steps.push({kind:'event',label:`${toolName(r.tool)} on ${nm(host)} (#${r.id}) accepts it and opens a new plaintext connection to ${r.taddr}:${r.tport}, read from ${nm(host)}'s point of view.${r.oneway?' Its reply has no way back: there is no named pipe.':''}`});
+    const inner=walk(host,r.taddr,r.tport,ctx,depth+1,null);
+    return {...inner,connected:true};
+  }
+  const svc=svcAt(host,port);
+  const d={...base,label:`${opener}${where}. ${exit?'Plaintext.':'Nothing relays it.'}`};
+  if(!D.route){d.failed=true;d.stopAt=.5;steps.push(d);return fail(`${a} isn't reachable from ${nm(from)}: they share no network`);}
+  if(!svc||!scopeAllows(svc.bind,D.iface)){
+    d.failed=true;d.stopAt=.9;steps.push(d);
+    return fail(svc?`Connection refused: ${svc.name} on ${nm(host)} only listens on 127.0.0.1`:`Connection refused: nothing listens on ${a}:${port}${from===host&&a==='127.0.0.1'?` (127.0.0.1 is ${nm(from)} itself)`:''}`);
+  }
+  steps.push(d);
+  return {ok:true,final:{host,port},connected:true};
+}
+function viaTunnel(tun,ctx,depth){
+  const steps=ctx.steps,S=sess(tun.sid),far=tun.far,ch=S.chan++,srv=nm(S.server),cli=nm(S.client),cfg=H(S.server).sshd;
+  const fail=reason=>({ok:false,reason,connected:true});
+  steps.push({kind:'event',label:tun.type==='L'
+    ?`ssh on ${cli} (session #${S.id}) accepts it and asks ${srv} to open channel ${ch} (direct-tcpip) to ${tun.dhost}:${tun.dport}.`
+    :`sshd on ${srv} accepts it and opens channel ${ch} (forwarded-tcpip) back to ${cli} over session #${S.id}.`});
+  const hops=tun.type==='L'?S.segs:revSegs(S.segs);
+  if(!hops.length) steps.push({kind:'event',label:`ssh and sshd both run on ${cli}, so the channel never leaves it.`});
+  hops.forEach((h,k)=>{
+    steps.push({kind:'tunnel',t:tun,hop:h,first:k===0,layers:h.layers.length,label:hopLabel(h,S,tun.type)});
+    if(k<hops.length-1) steps.push({kind:'event',label:transitLabel(h,hops[k+1],S.id)});
+  });
+  if(tun.type==='L'&&(cfg.atf==='no'||cfg.atf==='remote')){
+    steps.push({kind:'event',failed:true,label:`sshd on ${srv} refuses channel ${ch}: AllowTcpForwarding ${cfg.atf}.`});
+    ctx.out.push(`channel ${ch}: open failed: administratively prohibited: open failed`);
+    return fail(`${srv} refused the channel (AllowTcpForwarding ${cfg.atf})`);
+  }
+  const who=tun.type==='L'?`sshd on ${srv}`:`ssh on ${cli} (session #${S.id})`;
+  const r=resolve(tun.dhost,far);
+  if(r.err){
+    steps.push({kind:'event',failed:true,label:`${who} decrypts the data but can't resolve "${tun.dhost}".`});
+    ctx.out.push(tun.type==='L'?`channel ${ch}: open failed: connect failed: Name or service not known`:`connect_to ${tun.dhost}: unknown host (Name or service not known)`);
+    return fail(`${nm(far)} can't resolve "${tun.dhost}"`);
+  }
+  steps.push({kind:'event',label:/^\d/.test(tun.dhost)?`${who} decrypts the data. It reads ${tun.dhost} from its own point of view${r.iface==='lo'?`, so 127.0.0.1 means ${nm(far)} itself`:''}.`:`${who} decrypts the data and looks up "${tun.dhost}" → ${r.ip}.`});
+  const inner=walk(far,tun.dhost,tun.dport,ctx,depth+1,tun);
+  if(!inner.connected) ctx.out.push(tun.type==='L'?`channel ${ch}: open failed: connect failed: ${/refused/i.test(inner.reason)?'Connection refused':'Connection timed out'}`:`connect_to ${tun.dhost} port ${tun.dport}: failed.`);
+  return {...inner,connected:true};
+}
+
+/* ---------- redirector tools ---------- */
+// Each redirector: {id,host,tool,scope('lo'|'all'|ip),lport,taddr,tport,oneway?,fifo?}.
+// To add a tool: give it an os and a run(ctx) that prints output and, on success, calls ctx.addRed().
+function bindScope(host,addr){
+  if(addr===undefined||addr===''||addr==='0.0.0.0'||addr==='*') return {scope:'all',shown:'0.0.0.0'};
+  if(addr==='localhost'||addr==='127.0.0.1') return {scope:'lo',shown:'127.0.0.1'};
+  if(hostIPs(host).includes(addr)) return {scope:addr,shown:addr};
+  return {err:true,shown:addr};
+}
+const isPort=s=>!!toPort(s);
+const portInUse=(host,scope,port)=>conflict(taken(host),port,scope);
+// Linux needs root for ports below 1024; the Windows shell here runs as Administrator.
+function privOK(ctx,lport,msg){
+  if(lport<1024&&!isWin(ctx.host)&&!ctx.sudo){ctx.out(msg,'err');ctx.out('# ports below 1024 need root: try sudo','dim');return false;}
+  return true;
+}
+const TOOLS={
+  socat:{os:'linux',run(ctx){
+    const pos=ctx.argv.filter(a=>a[0]!=='-');
+    if(pos.length!==2){ctx.out('socat: E exactly 2 addresses required','err');return;}
+    const [a1,a2]=pos,p1=a1.split(','),p2=a2.split(',');
+    const lm=/^TCP4?-LISTEN:(\d+)$/i.exec(p1[0]);
+    if(!lm){ctx.out(`socat: E unknown device/address "${p1[0]}"`,'err');ctx.out('# in this lab the first address is TCP-LISTEN:<port>','dim');return;}
+    const lport=toPort(lm[1]);
+    if(!lport){ctx.out(`socat: E "${lm[1]}" is not a valid port`,'err');return;}
+    let bindAddr;
+    for(const o of p1.slice(1)){const m=/^bind=(.+)$/i.exec(o);if(m)bindAddr=m[1];}
+    const tm=/^TCP4?:([^:,]+):(\d+)$/i.exec(p2[0]);
+    if(!tm||!isPort(tm[2])){ctx.out(`socat: E unknown device/address "${p2[0]}"`,'err');ctx.out('# in this lab the second address is TCP:<host>:<port>','dim');return;}
+    const b=bindScope(ctx.host,bindAddr);
+    if(b.err){ctx.out(`socat: E bind(${b.shown}:${lport}): Cannot assign requested address`,'err');return;}
+    if(!privOK(ctx,lport,`socat: E bind(${b.shown}:${lport}): Permission denied`)) return;
+    if(portInUse(ctx.host,b.scope,lport)){ctx.out(`socat: E bind(${b.shown}:${lport}): Address already in use`,'err');return;}
+    const id=ctx.addRed({tool:'socat',scope:b.scope,lport,taddr:tm[1],tport:+tm[2]});
+    ctx.out(`[#${id}] socat listening on ${b.shown}:${lport}, relaying to ${tm[1]}:${tm[2]} (running in the background)`,'ok');
+  }},
+  ncat:{os:'linux',run(ctx){
+    if(ctx.argv.includes('-z')){
+      const rest=ctx.argv.filter(a=>a[0]!=='-');
+      if(rest.length<2){ctx.out('Ncat: -z needs a host and a port','err');return;}
+      return ctx.test(rest[0],toPort(rest[rest.length-1]),'ncat');
+    }
+    const listen=ctx.argv.some(a=>a==='-l'||a==='--listen'||/^-[a-z]*l[a-z]*$/i.test(a));
+    if(!listen){ctx.out('# this lab uses ncat as a relay (-l … --sh-exec) or to test a port (-z)','dim');return;}
+    let exec=null;const pos=[];
+    for(let i=0;i<ctx.argv.length;i++){
+      const a=ctx.argv[i];
+      if(a==='--sh-exec'||a==='-e'||a==='-c'||a==='--exec'){exec=ctx.argv[i+1];i++;continue;}
+      if(a[0]==='-') continue;
+      pos.push(a);
+    }
+    if(!pos.length){ctx.out('Ncat: a listen port is required','err');return;}
+    const lport=toPort(pos[pos.length-1]),bindAddr=pos.length>1?pos[pos.length-2]:undefined;
+    if(!lport){ctx.out(`Ncat: Invalid port number "${pos[pos.length-1]}". QUITTING.`,'err');return;}
+    if(!exec){ctx.out('# a plain listener accepts one connection and sends it nowhere.','dim');ctx.out('# to relay, add --sh-exec "ncat <host> <port>"','dim');return;}
+    const im=/ncat\s+(?:-\S+\s+)*([^\s]+)\s+(\d+)/i.exec(exec);
+    if(!im||!isPort(im[2])){ctx.out(`Ncat: couldn't read a target from --sh-exec "${exec}"`,'err');ctx.out('# expected --sh-exec "ncat <host> <port>"','dim');return;}
+    const b=bindScope(ctx.host,bindAddr);
+    if(b.err){ctx.out(`Ncat: bind to ${b.shown}:${lport}: Cannot assign requested address. QUITTING.`,'err');return;}
+    if(!privOK(ctx,lport,`Ncat: bind to ${b.shown}:${lport}: Permission denied. QUITTING.`)) return;
+    if(portInUse(ctx.host,b.scope,lport)){ctx.out(`Ncat: bind to ${b.shown}:${lport}: Address already in use. QUITTING.`,'err');return;}
+    const id=ctx.addRed({tool:'ncat',scope:b.scope,lport,taddr:im[1],tport:+im[2]});
+    ctx.out(`[#${id}] Ncat: Listening on ${b.shown}:${lport}, relaying to ${im[1]}:${im[2]} (running in the background)`,'ok');
+  }},
+  nc:{os:'linux',run(ctx){
+    if(ctx.argv.some(a=>/^-[a-z]*z/i.test(a))){
+      const rest=ctx.argv.filter(a=>a[0]!=='-');
+      if(rest.length<2){ctx.out('nc: missing hostname and port','err');return;}
+      return ctx.test(rest[0],toPort(rest[rest.length-1]),'nc');
+    }
+    ctx.out('# in this lab: nc -zv <host> <port> tests a port; nc -l … | nc … with a named pipe relays.','dim');
+  }},
+  netsh:{os:'windows',run(ctx){
+    const a=ctx.argv;
+    const i0=a.findIndex(x=>/^int(erface)?$/i.test(x));
+    if(i0<0||!/^portproxy$/i.test(a[i0+1]||'')){ctx.out('The following command was not found: '+['netsh',...a].join(' ')+'.','err');return;}
+    const sub=(a[i0+2]||'').toLowerCase();
+    const kv={};a.slice(i0+3).forEach(t=>{const m=/^([a-z0-9]+)=(.+)$/i.exec(t);if(m)kv[m[1].toLowerCase()]=m[2];});
+    const mine=()=>state.reds.filter(r=>r.host===ctx.host&&r.tool==='netsh');
+    if(sub==='show'){
+      const list=mine();
+      if(!list.length){ctx.out('','dim');return;}
+      ctx.out('Listen on ipv4:             Connect to ipv4:','dim');
+      ctx.out('','dim');
+      ctx.out('Address         Port        Address         Port','dim');
+      ctx.out('--------------- ----------  --------------- ----------','dim');
+      list.forEach(r=>ctx.out(`${scopeIP(r.scope).padEnd(16)}${String(r.lport).padEnd(12)}${String(r.taddr).padEnd(16)}${r.tport}`,'cmd'));
+      return;
+    }
+    if(sub==='reset'){const ids=mine().map(r=>r.id);if(ids.length)stopItems([],ids,true);ctx.out('','dim');return;}
+    if(sub==='add'){
+      if(!/^v4tov4$/i.test(a[i0+3]||'')){ctx.out('The parameter is incorrect.','err');ctx.out('Usage: add v4tov4 [listenport=]<integer> [connectaddress=]<IPv4 address> [connectport=]<integer> [listenaddress=]<IPv4 address>','dim');return;}
+      if(!kv.listenport||!kv.connectport||!kv.connectaddress){ctx.out('The parameter is incorrect.','err');ctx.out('# listenport, connectport and connectaddress are all required','dim');return;}
+      if(!isPort(kv.listenport)||!isPort(kv.connectport)){ctx.out('The parameter is incorrect.','err');return;}
+      const b=bindScope(ctx.host,kv.listenaddress);
+      if(b.err){ctx.out('The requested address is not valid in its context.','err');return;}
+      // netsh replaces an existing rule on the same listenaddress:listenport.
+      const old=mine().filter(r=>r.lport===+kv.listenport&&r.scope===b.scope).map(r=>r.id);
+      if(old.length){stopItems([],old,true);ctx.out(`# replaced portproxy #${old.join(', #')} on ${b.shown}:${kv.listenport}`,'dim');}
+      if(portInUse(ctx.host,b.scope,+kv.listenport)){ctx.out('# the rule is saved, but another program already listens on that port, so the proxy can\'t bind it','dim');ctx.out('The process cannot access the file because it is being used by another process.','err');return;}
+      const id=ctx.addRed({tool:'netsh',scope:b.scope,lport:+kv.listenport,taddr:kv.connectaddress,tport:+kv.connectport});
+      ctx.out('','dim');ctx.out(`# portproxy #${id}: ${b.shown}:${kv.listenport} → ${kv.connectaddress}:${kv.connectport} (stays until deleted)`,'ok');
+      return;
+    }
+    if(sub==='delete'){
+      if(!/^v4tov4$/i.test(a[i0+3]||'')||!kv.listenport){ctx.out('The parameter is incorrect.','err');return;}
+      const b=bindScope(ctx.host,kv.listenaddress);
+      const ids=b.err?[]:mine().filter(r=>r.lport===+kv.listenport&&r.scope===b.scope).map(r=>r.id);
+      if(!ids.length){ctx.out('The system cannot find the file specified.','err');return;}
+      stopItems([],ids,true);ctx.out('','dim');ctx.out(`# deleted portproxy #${ids.join(', #')}`,'dim');
+      return;
+    }
+    ctx.out('The parameter is incorrect.','err');
+  }},
+  'test-netconnection':{os:'windows',run(ctx){
+    const host=ctx.argv.find(x=>x[0]!=='-');let port;
+    const pi=ctx.argv.findIndex(x=>/^-port$/i.test(x));
+    if(pi>=0)port=toPort(ctx.argv[pi+1]);
+    if(!host||!port){ctx.out('# Test-NetConnection <host> -Port <port>','dim');return;}
+    ctx.test(host,port,'win');
+  }}
+};
+TOOLS.tnc=TOOLS['test-netconnection'];
+
+// nc port relay: `nc -l <port> [< fifo] | nc <host> <port> [> fifo]`. The shell pipe carries the request
+// forward; a shared named pipe (mkfifo) loops the reply back. Without it, the relay is forward-only.
+const isNc=tok=>/^(nc|ncat|netcat)$/i.test(tok||'');
+function handlePipe(ctx,raw){
+  const parts=raw.split('|');
+  if(parts.length!==2){ctx.out('# nc relay: join exactly two commands with | (a listener, then a connector).','err');return;}
+  const L=tokenize(parts[0]),R=tokenize(parts[1]);
+  if(L[0]==='sudo')L.shift();
+  if(!isNc(L[0])||!isNc(R[0])){ctx.out('# nc relay: both sides of the | should be nc.','err');return;}
+  let listen=false,fifoIn=null;const lpos=[];
+  for(let i=1;i<L.length;i++){const t=L[i];if(t==='<'){fifoIn=L[i+1];i++;}else if(t[0]==='<'&&t.length>1){fifoIn=t.slice(1);}else if(/^-[a-z]*l[a-z]*$/i.test(t)||t==='--listen'){listen=true;}else if(t[0]==='-'){}else lpos.push(t);}
+  if(!listen){ctx.out('# nc relay: the left side needs -l to listen.','err');return;}
+  if(!lpos.length){ctx.out('# nc relay: the listener needs a port.','err');return;}
+  const lport=toPort(lpos[lpos.length-1]),laddr=lpos.length>1?lpos[lpos.length-2]:undefined;
+  if(!lport){ctx.out(`nc: port number invalid: ${lpos[lpos.length-1]}`,'err');return;}
+  let fifoOut=null;const rpos=[];
+  for(let i=1;i<R.length;i++){const t=R[i];if(t==='>'){fifoOut=R[i+1];i++;}else if(t[0]==='>'&&t.length>1){fifoOut=t.slice(1);}else if(t[0]==='-'){}else rpos.push(t);}
+  if(rpos.length<2){ctx.out('# nc relay: the right side needs a target host and port.','err');return;}
+  const thost=rpos[0],tport=toPort(rpos[1]);
+  if(!tport){ctx.out(`nc: port number invalid: ${rpos[1]}`,'err');return;}
+  const b=bindScope(ctx.host,laddr);
+  if(b.err){ctx.out(`nc: Cannot assign requested address`,'err');return;}
+  if(!privOK(ctx,lport,'nc: Permission denied')) return;
+  if(portInUse(ctx.host,b.scope,lport)){ctx.out('nc: Address already in use','err');return;}
+  const twoWay=!!(fifoIn&&fifoOut&&fifoIn===fifoOut&&fifosOf(ctx.host).has(fifoIn));
+  if(fifoIn&&!fifosOf(ctx.host).has(fifoIn)) ctx.out(`# ${fifoIn} is not a named pipe (did you mkfifo it?), so the reply path is missing`,'dim');
+  else if(fifoIn&&fifoOut&&fifoIn!==fifoOut) ctx.out(`# < ${fifoIn} and > ${fifoOut} are different files, so the reply never loops back`,'dim');
+  const id=ctx.addRed({tool:'ncpipe',scope:b.scope,lport,taddr:thost,tport,oneway:!twoWay,fifo:twoWay?fifoIn:null});
+  if(twoWay) ctx.out(`[#${id}] nc relay ${b.shown}:${lport} ⇄ ${thost}:${tport}, replies looped through ${fifoIn}`,'ok');
+  else ctx.out(`[#${id}] nc relay ${b.shown}:${lport} → ${thost}:${tport}, forward only: replies have no way back`,'ok');
+}
+// Split a command line, keeping "double quoted" runs together.
+function tokenize(s){
+  const t=[];let cur='',q=false;
+  for(const ch of s.trim()){
+    if(ch==='"'||ch==="'"){q=!q;continue;}
+    if(/\s/.test(ch)&&!q){if(cur){t.push(cur);cur='';}continue;}
+    cur+=ch;
+  }
+  if(cur)t.push(cur);
+  return t;
+}
+// Split on ; outside quotes.
+function splitCmds(s){const out=[];let cur='',q=false;for(const ch of s){if(ch==='"'||ch==="'")q=!q;if(ch===';'&&!q){out.push(cur);cur='';}else cur+=ch;}out.push(cur);return out.map(x=>x.trim()).filter(Boolean);}
+
+/* ---------- starting and stopping jobs ---------- */
+function openSession(cmd,client){
+  const S=simulate(cmd,nextId,client);
+  S.log.forEach(pushLog);
+  if(S.conn){state.sessions.push(S);nextId++;state.cfgHost=S.server;}
+  return S;
+}
+// Rebuild every open SSH session in order against the current network, sshd_config and redirectors.
+// A session that can no longer connect stays listed as disconnected, and comes back when the network allows it.
+function replay(){
+  const old=state.sessions.slice().sort((a,b)=>a.id-b.id);state.sessions=[];
+  old.forEach(o=>{
+    if(!H(o.client)) return;
+    const S=simulate(o.cmd,o.id,o.client);
+    if(!S.conn){S.via=o.via;S.viaReds=o.viaReds;}
+    state.sessions.push(S);
+  });
+}
+// Stop SSH sessions and redirectors. Anything whose SSH connection ran through one of them goes down too.
+function stopItems(sessIds,redIds,quiet){
+  const goneS=new Set(sessIds),goneR=new Set(redIds);
+  if(!quiet){
+    sessIds.forEach(id=>pushLog({c:'dim',t:`[#${id}] ssh closed`}));
+    redIds.forEach(id=>{const r=redById(id);if(r)pushLog({c:'dim',t:`[#${id}] ${toolName(r.tool)} on ${nm(r.host)} stopped`});});
+  }
+  state.sessions.slice().sort((a,b)=>a.id-b.id).forEach(s=>{
+    if(goneS.has(s.id)) return;
+    const hit=[...s.via.filter(v=>goneS.has(v)),...(s.viaReds||[]).filter(v=>goneR.has(v))];
+    if(hit.length){goneS.add(s.id);pushLog({c:'err',t:`[#${s.id}] Connection to ${s.addr||'host'} closed by remote host (it ran through #${hit.join(', #')})`});}
+  });
+  state.sessions=state.sessions.filter(s=>!goneS.has(s.id));
+  state.reds=state.reds.filter(r=>!goneR.has(r.id));
+  if(!state.sessions.length&&!state.reds.length) nextId=1;
+  replay();
+}
+function stopAll(){state.sessions=[];state.reds=[];state.fifos={};nextId=1;}
+
+/* ---------- geometry ---------- */
+const HW=92,HH=44,NR=7;   // hosts are boxes; networks are dots of radius NR
+function box(id){const h=H(id);if(h)return {x:h.x,y:h.y,hw:HW,hh:HH};const n=N(id);return {x:n.x,y:n.y,hw:NR,hh:NR,dot:true};}
+const ctr=id=>{const b=box(id);return {x:b.x,y:b.y};};
+// The point where a line from the node's centre toward `to` leaves it: box edge for hosts, circle edge for networks.
+function bd(id,to){const b=box(id),dx=to.x-b.x,dy=to.y-b.y;if(!dx&&!dy)return {x:b.x,y:b.y};if(b.dot){const d=Math.hypot(dx,dy);return {x:b.x+dx/d*NR,y:b.y+dy/d*NR};}const s=Math.min(dx?b.hw/Math.abs(dx):Infinity,dy?b.hh/Math.abs(dy):Infinity);return {x:b.x+dx*s,y:b.y+dy*s};}
+// A network's label goes on whichever side (above, right, below, left) is furthest from the lines leaving its dot.
+function netSide(n){
+  const angs=T.hosts.filter(h=>onNet(h.id,n.id)).map(h=>Math.atan2(h.y-n.y,h.x-n.x));
+  if(!angs.length) return 'above';
+  const far=a=>Math.min(...angs.map(b=>{const d=Math.abs(a-b)%(2*Math.PI);return Math.min(d,2*Math.PI-d);}));
+  const opts=[['above',-Math.PI/2,.35],['below',Math.PI/2,.3],['right',0,0],['left',Math.PI,0]];
+  return opts.map(([s,a,bonus])=>[s,far(a)+bonus]).sort((x,y)=>y[1]-x[1])[0][0];
+}
+// Lines of a network's label block (name, CIDR, then any SSH session labels), each with its position.
+function netLabel(n,extra){
+  const side=netSide(n),lines=[[n.name,'nn'],[n.cidr,'nc'],...(extra||[]).map(s=>[s,'tube-lab'])],G=13;
+  const at=(i)=>side==='above'?{x:n.x,y:n.y-NR-8-(lines.length-1-i)*G,a:'middle'}
+    :side==='below'?{x:n.x,y:n.y+NR+14+i*G,a:'middle'}
+    :side==='right'?{x:n.x+NR+8,y:n.y-2+i*G,a:'start'}
+    :{x:n.x-NR-8,y:n.y-2+i*G,a:'end'};
+  return lines.map(([s,c],i)=>({s,c,...at(i)}));
+}
+const labW=l=>l.s.length*(l.c==='nn'?6.6:6.4);
+function loopD(id){const b=box(id),t=b.y-b.hh;return `M${b.x-26} ${t} C ${b.x-50} ${t-64}, ${b.x+50} ${t-64}, ${b.x+26} ${t}`;}
+// One hop: host a → network → host b, edge to edge. Straight across when they share no network.
+function hopPts(h){
+  if(h.net&&N(h.net)&&onNet(h.a,h.net)&&onNet(h.b,h.net)){const c=ctr(h.net);return [bd(h.a,c),c,bd(h.b,c)];}
+  return [bd(h.a,ctr(h.b)),bd(h.b,ctr(h.a))];
+}
+// A session's path from its client to its server, through every hop its SSH connection takes.
+function sessPts(id){const S=sess(id),p=S.segs.flatMap(hopPts);return p.length?p:[{x:H(S.client).x+HW-18,y:H(S.client).y-HH}];}
+const sessEnd=(id,host)=>{const S=sess(id),p=sessPts(id);return host===S.client?p[0]:p[p.length-1];};
+// SSH listener circle: on the box edge where the session leaves; nested sessions sit beside their outer one;
+// pulled inside the box when bound to 127.0.0.1.
+function listenPt(t){
+  const S=sess(t.sid),p=sessPts(t.sid),start=t.lhost===S.client;
+  let x,y;
+  if(p.length<2){x=p[0].x;y=p[0].y;}
+  else{
+    const e=start?p[0]:p[p.length-1],nx=start?p[1]:p[p.length-2];x=e.x;y=e.y;
+    if(S.depth){const dx=nx.x-e.x,dy=nx.y-e.y,d=Math.hypot(dx,dy)||1;x+=-dy/d*S.depth*16;y+=dx/d*S.depth*16;}
+  }
+  if(t.scope!=='lo') return {x,y};
+  const C=ctr(t.lhost),dx=C.x-x,dy=C.y-y,d=Math.hypot(dx,dy)||1;
+  return {x:x+dx/d*12,y:y+dy/d*12};
+}
+// The network a redirector's listener faces: the interface it is bound to, else the host's first addressed one.
+function redFacing(r){
+  const ifs=H(r.host).ifaces.filter(i=>i.ip&&N(i.net));
+  if(r.scope!=='lo'&&r.scope!=='all'){const f=ifs.find(i=>i.ip===r.scope);if(f)return f.net;}
+  return ifs[0]?ifs[0].net:null;
+}
+// Redirector listener circle: on the edge facing its network, slid along the edge so it sits beside any SSH
+// listener there; pulled inside the box when bound to 127.0.0.1.
+function redPt(r){
+  const b=box(r.host),net=redFacing(r),toward=net?ctr(net):{x:b.x,y:b.y-300};
+  const e=bd(r.host,toward);
+  const same=state.reds.filter(x=>x.host===r.host&&redFacing(x)===net),k=Math.max(0,same.indexOf(r));
+  const off=22+k*18;
+  let x=e.x,y=e.y;
+  // slide toward the middle of the edge, away from the corners (and the OS tag)
+  if(Math.abs(Math.abs(e.y-b.y)-HH)<0.5){const d=x>b.x?-1:1;x=Math.max(b.x-HW+10,Math.min(b.x+HW-10,x+d*off));}
+  else {const d=y>b.y?-1:1;y=Math.max(b.y-HH+10,Math.min(b.y+HH-10,y+d*off));}
+  if(r.scope==='lo'){const dx=b.x-x,dy=b.y-y,d=Math.hypot(dx,dy)||1;x+=dx/d*12;y+=dy/d*12;}
+  return {x,y};
+}
+const endPt=s=>s.lt?listenPt(s.lt):s.red?redPt(s.red):null;
+function stepD(s){
+  if(s.kind==='tunnel'){const pts=hopPts(s.hop);return poly(s.first?[listenPt(s.t),...pts]:pts);}
+  const E=endPt(s),head=s.exit?[sessEnd(s.exit.sid,s.exit.far)]:[];
+  if(s.a===s.b){
+    if(E){const S0=head[0]||{x:box(s.a).x-40,y:box(s.a).y-HH};return `M${r1(S0.x)} ${r1(S0.y)} C ${r1(S0.x)} ${r1(S0.y-50)}, ${r1(E.x)} ${r1(E.y-50)}, ${r1(E.x)} ${r1(E.y)}`;}
+    return head.length?`${poly([head[0],ctr(s.a)])} ${loopD(s.a)}`:loopD(s.a);
+  }
+  const via=hopPts({a:s.a,b:s.b,net:s.net});
+  return poly([...head,...via,...(E?[E]:[])]);
+}
+
+/* ---------- drawing ---------- */
+function hostLines(h){
+  const ips=cut(h.ifaces.map(i=>i.ip||'NAT').join(' · ')||'no network',30);
+  const parts=[...(h.sshd?[`sshd :${h.sshd.port}`]:[]),...h.services.map(s=>`${s.name} ${s.bind==='lo'?'127.0.0.1':''}:${s.port}`)];
+  let l1='',i=0;
+  for(;i<parts.length;i++){const c=l1?l1+' · '+parts[i]:parts[i];if(c.length>29&&l1)break;l1=c;}
+  return [ips,cut(l1,30),cut(parts.slice(i).join(' · '),30)];
+}
+// One label per live SSH session, grouped by the network its last hop crosses (or by host pair if none).
+function sessLabels(){
+  const out={direct:{}};
+  liveSessions().slice().sort((a,b)=>a.id-b.id).forEach(S=>{
+    const last=S.segs[S.segs.length-1];if(!last) return;
+    const s=`SSH #${S.id} ${nm(S.client)} → ${nm(S.server)}:${S.port}${S.via.length?` (inside #${S.via.join(', #')})`:''}`;
+    if(last.net&&N(last.net)&&onNet(last.a,last.net)&&onNet(last.b,last.net)) (out[last.net]=out[last.net]||[]).push(s);
+    else {const k=last.a+'>'+last.b;(out.direct[k]=out.direct[k]||{hop:last,labels:[]}).labels.push(s);}
+  });
+  return out;
+}
+const shortTool=t=>t==='netsh'?'portproxy':toolName(t);
+function badgeMap(){
+  const per={};const add=(h,b)=>(per[h]=per[h]||[]).push(b);
+  liveSessions().forEach(S=>S.tunnels.forEach(t=>{
+    if(t.ok){add(t.lhost,{cls:t.type,text:`#${t.sid} -${t.type}  ${scopeIP(t.scope)}:${t.lport}`});add(t.far,{cls:t.type+' exit',text:`#${t.sid} -${t.type}  ↦ ${t.dhost}:${t.dport}`});}
+    else add(t.lhost,{cls:'fail',text:`#${t.sid} -${t.type}  ✕ :${t.lport}`});
+  }));
+  state.reds.forEach(r=>add(r.host,{cls:'relay'+(r.oneway?' oneway':''),text:`#${r.id} ${shortTool(r.tool)}  ${scopeIP(r.scope)}:${r.lport} ${r.oneway?'⇢':'↦'} ${r.taddr}:${r.tport}`}));
+  return per;
+}
+function listenerTexts(id){
+  const seen=new Set(),out=[];
+  liveTunnels().filter(t=>t.lhost===id).forEach(t=>{const k=t.sid+'|'+(t.scope==='lo');if(!seen.has(k)){seen.add(k);out.push(`#${t.sid} -${t.type} :${t.lport} :00000`);}});
+  state.reds.filter(r=>r.host===id).forEach(r=>out.push(`#${r.id} ${shortTool(r.tool)} :${r.lport}`));
+  return out;
+}
+let frozenVB=null;
+function fitView(){
+  if(frozenVB) return frozenVB;
+  let x0=Infinity,y0=Infinity,x1=-Infinity,y1=-Infinity;
+  const sl=sessLabels(),bm=badgeMap();
+  T.networks.forEach(n=>{
+    x0=Math.min(x0,n.x-NR-4);x1=Math.max(x1,n.x+NR+4);y0=Math.min(y0,n.y-NR-4);y1=Math.max(y1,n.y+NR+4);
+    netLabel(n,sl[n.id]).forEach(l=>{const w=labW(l),lx=l.a==='start'?l.x:l.a==='end'?l.x-w:l.x-w/2;
+      x0=Math.min(x0,lx);x1=Math.max(x1,lx+w);y0=Math.min(y0,l.y-12);y1=Math.max(y1,l.y+4);});
+  });
+  T.hosts.forEach(h=>{
+    const bs=bm[h.id]||[],bw=Math.max(0,...bs.map(b=>b.text.length*6.7+18))/2;
+    const lw=Math.max(0,...listenerTexts(h.id).map(t=>t.length*6.7+8));
+    x0=Math.min(x0,h.x-Math.max(HW,bw)-10);x1=Math.max(x1,h.x+Math.max(HW+lw,bw)+10);
+    y0=Math.min(y0,h.y-HH-70);y1=Math.max(y1,h.y+HH+14+Math.min(4,bs.length)*24);
+  });
+  x0-=14;x1+=14;y0-=6;y1+=6;
+  const w=Math.max(1000,x1-x0),hgt=Math.max(380,y1-y0);
+  const cx=(x0+x1)/2,cy=(y0+y1)/2;
+  return [r1(cx-w/2),r1(cy-hgt/2),r1(w),r1(hgt)].join(' ');
+}
+function renderDiagram(){
+  const svg=$('#net'),g=$('#static');
+  const focused=document.activeElement&&document.activeElement.closest&&document.activeElement.closest('[data-node]');
+  const fid=focused?focused.dataset.node:null;
+  g.textContent='';
+  svg.setAttribute('viewBox',fitView());
+  svg.setAttribute('aria-label',`Network diagram: ${T.hosts.length} hosts on ${T.networks.length} networks. Click a host to use its terminal; drag a host or network to move it.`);
+  const live=liveSessions().slice().sort((a,b)=>a.depth-b.depth),ok=liveTunnels();
+  // links
+  T.hosts.forEach(h=>h.ifaces.forEach(i=>{
+    if(!N(i.net)) return;
+    const c=ctr(i.net),a=bd(h.id,c),b=bd(i.net,{x:h.x,y:h.y});
+    el('line',{x1:r1(a.x),y1:r1(a.y),x2:r1(b.x),y2:r1(b.y),class:'link'+(i.ip?'':' nat')},g);
+    if(!i.ip) tx(g,r1((a.x+b.x)/2+6),r1((a.y+b.y)/2),'NAT','natlab','start');
+  }));
+  // network dots, under the tunnels and relay lines so they never hide one; a wider invisible circle makes them easy to grab
+  T.networks.forEach(n=>{
+    const ng=el('g',{class:'node netnode'+(state.sel===n.id?' sel':''),'data-node':n.id,tabindex:0,role:'button','aria-label':`Network ${n.name} ${n.cidr}`},g);
+    el('circle',{cx:n.x,cy:n.y,r:18,class:'hit'},ng);
+    el('circle',{cx:n.x,cy:n.y,r:NR,class:'dot'},ng);
+  });
+  // ssh connections, outermost first; a session inside another is drawn narrower on top of it
+  live.forEach(S=>{
+    if(!S.segs.length) return;
+    const d=poly(sessPts(S.id));
+    el('path',{d,class:'tube-o',style:`stroke-width:${Math.max(8,24-S.depth*8)}px`},g);el('path',{d,class:'tube-i'},g);
+  });
+  // where each tunnel exit and each redirector sends its traffic (red when nothing would answer there)
+  const answers=(from,name,port)=>{const D=locate(from,name);return D.host&&D.route&&(listenersAt(D.host,port).some(x=>scopeAllows(x.scope,D.iface))||(svcAt(D.host,port)&&scopeAllows(svcAt(D.host,port).bind,D.iface)))?D:null;};
+  ok.forEach(t=>{
+    const D=locate(t.far,t.dhost);if(!D.host) return;
+    el('path',{d:stepD({kind:'out',exit:t,a:t.far,b:D.host,net:D.net}),class:'map '+(answers(t.far,t.dhost,t.dport)?t.type:'bad')},g);
+  });
+  state.reds.forEach(r=>{
+    const D=locate(r.host,r.taddr);if(!D.host) return;
+    el('path',{d:D.host===r.host?loopD(r.host):poly(hopPts({a:r.host,b:D.host,net:D.net})),class:'map '+(answers(r.host,r.taddr,r.tport)?'relay':'bad')},g);
+  });
+  // network labels (name, CIDR and the SSH sessions whose last hop crosses it), beside the dot and clickable like it
+  const sl=sessLabels();
+  T.networks.forEach(n=>{
+    const lg=el('g',{class:'node netlab','data-node':n.id},g);
+    netLabel(n,sl[n.id]).forEach(l=>tx(lg,r1(l.x),r1(l.y),l.s,l.c,l.a));
+  });
+  Object.values(sl.direct).forEach(list=>{
+    const p=hopPts(list.hop),c={x:(p[0].x+p[1].x)/2,y:(p[0].y+p[1].y)/2};
+    list.labels.forEach((s,i)=>tx(g,r1(c.x),r1(c.y+20+i*14),s,'tube-lab'));
+  });
+  // hosts
+  T.hosts.forEach(h=>{
+    const win=h.os==='windows';
+    const hg=el('g',{class:'node host'+(win?' win':'')+(state.term===h.id?' term':'')+(state.sel===h.id?' sel':''),'data-node':h.id,tabindex:0,role:'button','aria-label':`Host ${h.name}, ${win?'Windows':'Linux'}${state.term===h.id?', terminal open':''}. Click to use its terminal.`},g);
+    el('rect',{x:h.x-HW,y:h.y-HH,width:HW*2,height:HH*2,rx:7,class:'box'},hg);
+    const t=el('text',{x:h.x,y:h.y-22,'text-anchor':'middle'},hg);
+    const a=el('tspan',{class:'nm'},t);a.textContent=cut(h.name,16);
+    if(h.role){const b=el('tspan',{class:'rl',dx:6},t);b.textContent=cut(h.role,14);}
+    const [ips,s1,s2]=hostLines(h);
+    tx(hg,h.x,h.y-3,ips,ips.length>26?'ip sm':'ip');
+    if(s1)tx(hg,h.x,h.y+14,s1,'sv');
+    if(s2)tx(hg,h.x,h.y+29,s2,'sv');
+    tx(hg,h.x-HW+2,h.y-HH-6,win?'WINDOWS':'LINUX','os','start');
+    if(state.term===h.id){
+      const tg=el('g',{class:'termtab'+(win?' win':'')},hg);
+      el('rect',{x:h.x-HW+5,y:h.y-HH+5,width:22,height:14,rx:3},tg);
+      tx(tg,h.x-HW+16,h.y-HH+15,win?'>_':'$_');
+    }
+  });
+  // listeners: SSH ones grouped per session and host, redirectors one each
+  const marks=[];
+  const groups={};
+  ok.forEach(t=>{const lo=t.scope==='lo',k=t.sid+'|'+t.lhost+'|'+lo;const L=(groups[k]=groups[k]||{type:t.type,t,lo,h:t.lhost,ports:[],asked:[]});L.ports.push(t.lport);if(t.asked)L.asked.push(t.asked);});
+  Object.values(groups).forEach(L=>{
+        marks.push({p:listenPt(L.t),cls:L.type,h:L.h,text:`#${L.t.sid} -${L.type} `+L.ports.map(x=>':'+x).join(' ')});
+  });
+  state.reds.forEach(r=>marks.push({p:redPt(r),cls:'relay',h:r.host,text:`#${r.id} ${shortTool(r.tool)} :${r.lport}`}));
+  // Circles sit where each listener is; their labels stack beside the host so they never pile up on each other.
+  const row={};
+  marks.forEach(m=>{
+    el('circle',{cx:r1(m.p.x),cy:r1(m.p.y),r:7,class:'listen '+m.cls},g);
+    const n=row[m.h]=(row[m.h]||0)+1,h=H(m.h);
+    tx(g,h.x+HW+6,h.y-HH+10+(n-1)*14,m.text,'lport '+m.cls,'start');
+  });
+  // badges under each host
+  const per=badgeMap();
+  Object.keys(per).forEach(id=>{
+    const h=H(id);if(!h) return;
+    const list=per[id].length>4?[...per[id].slice(0,3),{cls:'exit more',text:`+${per[id].length-3} more · see Running`}]:per[id];
+    list.forEach((b,i)=>{
+      const y=h.y+HH+8+i*24,w=Math.max(60,b.text.length*6.7+18);
+      const bg=el('g',{class:'bdg '+b.cls},g);
+      el('rect',{x:r1(h.x-w/2),y,width:r1(w),height:20,rx:3},bg);
+      tx(bg,h.x,y+14,b.text);
+    });
+  });
+  if(fid){const e=g.querySelector(`[data-node="${CSS.escape(fid)}"]`);if(e)e.focus({preventScroll:true});}
+}
+
+/* ---------- packet player ---------- */
+let animToken=0;
+const P={tr:null,i:0,busy:false,pk:null};
+const reduceMotion=()=>window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+function setResult(ok,txt){const r=$('#result');r.className='result'+(ok===true?' ok':ok===false?' bad':'');r.textContent=txt||'';}
+function resetPlayer(){animToken++;P.tr=null;P.i=0;P.busy=false;P.pk=null;$('#trace').textContent='';setResult();renderSteps();}
+function renderSteps(){
+  const list=$('#steps');
+  if(!P.tr){list.textContent='';$('#idle').hidden=false;$('#p-count').textContent='';$('#p-step').textContent='Step ▸';return;}
+  $('#idle').hidden=true;
+  list.innerHTML=P.tr.steps.slice(0,P.i).map((s,j)=>`<li class="done${j===P.i-1?' cur':''}${s.failed?' failed':''}"><span class="no">${j+1}</span><i class="k ${s.kind}"></i><span>${esc(s.label)}</span></li>`).join('');
+  $('#p-count').textContent=`${P.i}/${P.tr.steps.length}`;
+  $('#p-step').textContent=P.i>=P.tr.steps.length?'Step again ▸':P.i===0?'Step ▸':'Next step ▸';
+}
+function splitTarget(v){const i=v.lastIndexOf(':');return [v.slice(0,i),+v.slice(i+1)];}
+function newTrace(){const v=$('#t-to').value;if(!v)return null;const [a,p]=splitTarget(v);return trace($('#t-from').value,a,p);}
+function loadTrace(tr){resetPlayer();P.tr=tr;renderSteps();}
+function moveAlong(path,dist,pk,token,kind){
+  const place=d=>{const pt=path.getPointAtLength(d);pk.setAttribute('transform',`translate(${pt.x} ${pt.y})`);};
+  if(reduceMotion()){place(dist);return Promise.resolve();}
+  const dur=Math.max(500,dist*(kind==='tunnel'?4:2.8));
+  return new Promise(done=>{
+    const t0=performance.now();
+    function f(now){
+      if(token!==animToken) return done();
+      let k=Math.min(1,(now-t0)/dur);k=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+      place(dist*k);
+      if(k<1) requestAnimationFrame(f); else done();
+    }
+    requestAnimationFrame(f);
+  });
+}
+function pulse(){
+  if(!P.pk||reduceMotion()) return;
+  const c=el('circle',{r:9,class:'evt',transform:P.pk.getAttribute('transform')},$('#trace'));
+  setTimeout(()=>c.remove(),950);
+}
+async function doStage(){
+  const s=P.tr.steps[P.i],layer=$('#trace'),my=animToken;
+  P.busy=true;
+  if(s.kind==='event') pulse();
+  else{
+    const lv=s.layers>1?' l'+Math.min(3,s.layers):'';
+    const p=el('path',{d:stepD(s),class:'hop '+s.kind+lv+(s.failed?' failed':'')},layer);
+    if(!s.failed&&(s.kind==='in'||s.kind==='direct')) p.setAttribute('marker-end','url(#m-in)');
+    if(!s.failed&&s.kind==='out') p.setAttribute('marker-end','url(#m-out)');
+    if(!P.pk){P.pk=el('g',{class:'pk'});el('circle',{r:23,class:'ring3'},P.pk);el('circle',{r:18,class:'ring2'},P.pk);el('circle',{r:13,class:'ring'},P.pk);el('circle',{r:7},P.pk);}
+    layer.appendChild(P.pk);P.pk.setAttribute('class','pk '+s.kind+lv);
+    const len=p.getTotalLength();
+    await moveAlong(p,s.failed?len*(s.stopAt||1):len,P.pk,my,s.kind);
+  }
+  if(my!==animToken) return false;
+  P.i++;P.busy=false;renderSteps();
+  if(P.i>=P.tr.steps.length) finish();
+  return true;
+}
+function finish(){
+  const tr=P.tr,layer=$('#trace');
+  if(tr.ok){
+    const b=box(tr.final.host);
+    const m=el('g',{class:'endmark ok',transform:`translate(${b.x+HW} ${b.y+HH})`},layer);
+    el('circle',{r:11},m);tx(m,0,5,'✓');
+    setResult(true,'✓ '+tr.reason);
+  } else {
+    if(P.pk){
+      P.pk.setAttribute('class','pk dead');
+      const m=el('g',{class:'endmark bad',transform:P.pk.getAttribute('transform')},layer);
+      el('circle',{r:11},m);tx(m,0,5,'✕');
+    }
+    setResult(false,'✕ '+tr.reason);
+  }
+  if(tr.out.length){tr.out.forEach(o=>pushLog({c:'err',t:o}));renderLog();}
+}
+async function playAll(tr){
+  if(!tr) return;
+  loadTrace(tr);
+  const my=animToken;
+  if(!P.tr.steps.length){finish();return;}
+  while(P.i<P.tr.steps.length){
+    const isEvt=P.tr.steps[P.i].kind==='event';
+    if(!(await doStage())||my!==animToken) return;
+    if(!reduceMotion()) await sleep(isEvt?900:180);
+    if(my!==animToken) return;
+  }
+}
+function stepOnce(){
+  if(P.busy) return;
+  if(!P.tr||P.i>=P.tr.steps.length){const tr=newTrace();if(!tr)return;loadTrace(tr);}
+  doStage();
+}
+
+/* ---------- terminal ---------- */
+let logLines=[],hist=[],hpos=0,pendingPlay=null;
+function pushLog(l){logLines.push(l);if(logLines.length>160)logLines=logLines.slice(-160);}
+const out=(t,cls)=>pushLog({c:cls||'cmd',t});
+function promptStr(host){return isWin(host)?`PS C:\\Users\\${userOf(host)}>`:`${userOf(host)}@${nm(host)}:~$`;}
+function renderLog(){
+  const b=$('#log');
+  b.innerHTML=logLines.map(l=>l.c==='cmd2'?`<div class="cmd"><b class="${l.win?'win':''}">${esc(l.p)}</b> ${esc(l.t)}</div>`:`<div class="${l.c}">${esc(l.t)||'&nbsp;'}</div>`).join('');
+  b.scrollTop=b.scrollHeight;
+}
+function renderPrompt(){
+  if(!H(state.term)) state.term='laptop';
+  const h=H(state.term),win=h.os==='windows';
+  $('#prompt').textContent=promptStr(h.id);
+  $('#prompt').className='prompt'+(win?' win':'');
+  $('#term-host').innerHTML=`<b class="${win?'win':''}">${esc(h.name)}</b> — ${win?'PowerShell':'bash'}`;
+  $('#cmd').placeholder=win?'ssh … / netsh interface portproxy … / help':'ssh … / socat … / ncat … / nc … / help';
+}
+// Run a command line as if typed on `host`. `a; b` runs both.
+function runOn(host,raw){
+  raw=String(raw).trim();if(!raw) return;
+  if(!H(host)) host='laptop';
+  state.term=host;renderPrompt();
+  resetPlayer();pendingPlay=null;
+  pushLog({c:'cmd2',p:promptStr(host),t:raw,win:isWin(host)});
+  const made={session:null,red:null};
+  splitCmds(raw).forEach(c=>execOne(host,c,made));
+  renderLog();renderAll();
+  if(pendingPlay){const tr=pendingPlay;pendingPlay=null;playAll(tr);}
+  else if(made.session&&made.session.conn) pickDefaultTarget(made.session);
+  else if(made.red) pickRedTarget(made.red);
+}
+function notFound(host,w){
+  if(isWin(host)) out(`${w} : The term '${w}' is not recognized as the name of a cmdlet, function, script file, or operable program.`,'err');
+  else out(`${w}: command not found`,'err');
+}
+function execOne(host,cmd,made){
+  const win=isWin(host);
+  let argv=tokenize(cmd);if(!argv.length) return;
+  let sudo=false;
+  if(/^(clear|cls)$/i.test(argv[0])){logLines=[];return;}
+  if(/^help$/i.test(argv[0])){helpText(host);return;}
+  if(argv[0]==='sudo'){
+    if(win){notFound(host,'sudo');return;}
+    sudo=true;argv=argv.slice(1);
+    if(!argv.length){out('usage: sudo command','err');return;}
+  }
+  const w=argv[0].toLowerCase();
+  if(cmd.includes('|')){
+    if(win){out('# a | pipeline of nc processes is a Unix shell trick; this host runs Windows.','err');return;}
+    handlePipe(makeCtx(host,[],sudo,cmd,made),cmd);return;
+  }
+  if(/^ssh(\.exe)?$/.test(w)){made.session=openSession(cmd,host);return;}
+  if(!win&&w==='jobs'){
+    const mine=[...state.sessions.filter(s=>s.client===host),...state.reds.filter(r=>r.host===host)].sort((a,b)=>a.id-b.id);
+    if(!mine.length) out(`(nothing running on ${nm(host)})`,'dim');
+    mine.forEach(x=>out(`[#${x.id}]  ${x.conn===false?'Disconnected':'Running     '}  ${x.cmd}`,x.conn===false?'err':'dim'));
+    return;
+  }
+  if(!win&&w==='kill'){
+    const m=/^%(\d+)$/.exec(argv[1]||'');
+    if(!m){out(`bash: kill: ${argv[1]||''}: use kill %N, with a job number from jobs`,'err');return;}
+    const id=+m[1],S=sess(id),r=redById(id);
+    if(S&&S.client===host) stopItems([id],[]);
+    else if(r&&r.host===host) stopItems([],[id]);
+    else out(`bash: kill: %${id}: no such job${S||r?` on ${nm(host)} (it runs on ${nm(S?S.client:r.host)})`:''}`,'err');
+    return;
+  }
+  if(!win&&w==='mkfifo'){
+    if(!argv[1]){out('mkfifo: missing operand','err');return;}
+    if(fifosOf(host).has(argv[1])){out(`mkfifo: cannot create fifo '${argv[1]}': File exists`,'err');return;}
+    fifosOf(host).add(argv[1]);out(`# named pipe ${argv[1]} created`,'dim');return;
+  }
+  if(/^(exit|logout)$/.test(w)){out('# this terminal stays open. Click another host on the map to switch to it.','dim');return;}
+  const tool=TOOLS[w];
+  if(tool&&tool.os===H(host).os){tool.run(makeCtx(host,argv.slice(1),sudo,cmd,made));return;}
+  if(tool&&!win) {out(`${w}: command not found`,'err');out(`# ${w} is a Windows command. Click a Windows host to use it.`,'dim');return;}
+  if(tool&&win) {notFound(host,argv[0]);out(`# ${w} runs on Linux hosts here. On Windows, use netsh interface portproxy.`,'dim');return;}
+  notFound(host,argv[0]);
+}
+function makeCtx(host,argv,sudo,raw,made){
+  return {host,argv,sudo,
+    out:(t,cls)=>out(t,cls),
+    addRed:f=>{const id=nextId++;const r=Object.assign({id,host,cmd:raw},f);state.reds.push(r);made.red=r;return id;},
+    test:(addr,port,style)=>testPort(host,addr,port,style)};
+}
+function testPort(from,addr,port,style){
+  if(!port){out(style==='win'?'Test-NetConnection : Cannot validate argument on parameter \'Port\'.':`${style}: port number invalid`,'err');return;}
+  const tr=trace(from,addr,port);
+  const why=tr.stalled?'timeout':/refused/i.test(tr.reason)?'refused':/resolve/i.test(tr.reason)?'dns':'timeout';
+  if(style==='nc'){
+    if(tr.ok) out(`Connection to ${addr} ${port} port [tcp/*] succeeded!`,'ok');
+    else if(why==='dns') out(`nc: getaddrinfo for host "${addr}" port ${port}: Name or service not known`,'err');
+    else out(`nc: connect to ${addr} port ${port} (tcp) ${why==='refused'?'failed: Connection refused':'timed out: Operation now in progress'}`,'err');
+  } else if(style==='ncat'){
+    if(tr.ok){out(`Ncat: Connected to ${addr}:${port}.`,'ok');out('Ncat: 0 bytes sent, 0 bytes received in 0.02 seconds.','dim');}
+    else out(why==='dns'?`Ncat: Could not resolve hostname "${addr}": Name or service not known. QUITTING.`:why==='refused'?'Ncat: Connection refused.':'Ncat: TIMEOUT.','err');
+  } else {
+    if(!tr.ok&&why!=='refused') out(`WARNING: TCP connect to ${addr}:${port} failed`,'err');
+    out(`ComputerName     : ${addr}`,'dim');out(`RemotePort       : ${port}`,'dim');
+    out(`TcpTestSucceeded : ${tr.ok?'True':'False'}`,tr.ok?'ok':'err');
+  }
+  out(`# ${tr.reason}. The map shows the path.`,'dim');
+  setSender(from);setTarget(`${locate(from,addr).addr}:${port}`);
+  pendingPlay=tr;
+}
+function helpText(host){
+  if(isWin(host)){
+    out('SSH (OpenSSH client; each session keeps running as a numbered job):','dim');
+    out('  ssh user@host [-p port] -L [bind:]port:host:port -R [bind:]port:host:port','cmd');
+    out('Redirect a port (a rule that stays until you delete it):','dim');
+    out('  netsh interface portproxy add v4tov4 listenport=<p> [listenaddress=<addr>] connectport=<p> connectaddress=<host>','cmd');
+    out('  netsh interface portproxy show all','cmd');
+    out('  netsh interface portproxy delete v4tov4 listenport=<p> [listenaddress=<addr>]','cmd');
+    out('Test a port:  Test-NetConnection <host> -Port <p>','cmd');
+    out('# stop an SSH session with its Close button in the Running card.','dim');
+  } else {
+    out('SSH (each session keeps running as a numbered job):','dim');
+    out('  ssh user@host [-p port] [-g] -L [bind:]port:host:port -R [bind:]port:host:port','cmd');
+    out('Redirect a port (each one keeps running as a numbered job):','dim');
+    out('  socat TCP-LISTEN:<p>[,bind=<addr>] TCP:<host>:<p>','cmd');
+    out('  ncat -l [<addr>] <p> --sh-exec "ncat <host> <p>"','cmd');
+    out('  mkfifo /tmp/relay; nc -l <p> < /tmp/relay | nc <host> <p> > /tmp/relay','cmd');
+    out('Test a port:  nc -zv <host> <p>','cmd');
+    out('jobs lists what runs on this host; kill %N stops job N. Use sudo for ports below 1024.','dim');
+  }
+  out('clear wipes the screen. Click another host on the map to run commands there.','dim');
+}
+
+/* ---------- targets for the player ---------- */
+function listenerWhat(L,iface){
+  const what=L.t?`-${L.t.type} listener (SSH #${L.t.sid})`:`${toolName(L.r.tool)} listener #${L.r.id}`;
+  return what+(scopeAllows(L.scope,iface)?'':` (bound to ${scopeIP(L.scope)})`);
+}
+function targetLabel(from,v){
+  const [a,p]=splitTarget(v),D=locate(from,a);
+  if(!D.host) return `${a}:${p}  unknown address`;
+  const who=a==='127.0.0.1'?`${nm(from)} itself`:nm(D.host);
+  const ls=listenersAt(D.host,p),L=ls.find(x=>scopeAllows(x.scope,D.iface))||ls[0];
+  const svc=svcAt(D.host,p);
+  const what=L?listenerWhat(L,D.iface):svc?svc.name+(svc.bind==='lo'&&D.iface!=='lo'?' (127.0.0.1 only)':''):'nothing listening';
+  return `${a}:${p}  ${who}, ${what}`;
+}
+function targets(){
+  const lst=[],svc=[],seen=new Set(),add=(list,v)=>{if(!seen.has(v)){seen.add(v);list.push(v);}};
+  liveTunnels().forEach(t=>['127.0.0.1',...hostIPs(t.lhost)].forEach(a=>add(lst,`${a}:${t.lport}`)));
+  state.reds.forEach(r=>['127.0.0.1',...hostIPs(r.host)].forEach(a=>add(lst,`${a}:${r.lport}`)));
+  T.hosts.forEach(h=>Object.values(services(h.id)).forEach(s=>{
+    if(s.bind==='lo') add(svc,`127.0.0.1:${s.port}`); else hostIPs(h.id).forEach(ip=>add(svc,`${ip}:${s.port}`));
+  }));
+  return [['Listeners (SSH and redirectors)',lst],['Services, direct',svc]].filter(g=>g[1].length);
+}
+function renderTargets(){
+  const from=$('#t-from'),to=$('#t-to'),tv=to.value;
+  let fv=from.value;if(!H(fv)) fv=state.term;
+  from.innerHTML=T.hosts.map(h=>`<option value="${esc(h.id)}">${esc(h.name)}</option>`).join('');
+  from.value=fv;
+  const opt=v=>`<option value="${esc(v)}">${esc(targetLabel(fv,v))}</option>`;
+  to.innerHTML=targets().map(([g,vs])=>`<optgroup label="${g}">${vs.map(opt).join('')}</optgroup>`).join('');
+  if(tv) setTarget(tv);
+}
+function setTarget(v){
+  const to=$('#t-to');
+  if(![...to.options].some(o=>o.value===v)){
+    const o=document.createElement('option');o.value=v;o.textContent=targetLabel($('#t-from').value,v);to.appendChild(o);
+  }
+  to.value=v;
+}
+function setSender(h){if(H(h)){$('#t-from').value=h;renderTargets();}}
+// The address a sender would use for a listener bound to `scope` on `lhost`.
+function addrFor(from,lhost,scope,preferPublic){
+  if(from===lhost){
+    if(scope==='lo') return '127.0.0.1';
+    if(scope==='all') return preferPublic?(hostIPs(lhost)[0]||'127.0.0.1'):'127.0.0.1';
+    return scope;
+  }
+  const c=H(lhost).ifaces.filter(i=>i.ip&&onNet(from,i.net)).map(i=>i.ip);
+  return c.find(ip=>scopeAllows(scope,ip))||c[0]||natAddr(from,lhost);
+}
+const canReach=(h,lhost,scope)=>h===lhost||H(lhost).ifaces.some(i=>i.ip&&onNet(h,i.net)&&scopeAllows(scope,i.ip));
+const defaultAddr=(from,t)=>addrFor(from,t.lhost,t.scope,t.type==='R');
+const canUse=(h,t)=>canReach(h,t.lhost,t.scope);
+// A listener bound beyond loopback is meant for other hosts, so send from an outside neighbour.
+function defaultSender(t){
+  const S=sess(t.sid),others=T.hosts.map(h=>h.id).filter(h=>h!==t.lhost);
+  const order=[...others.filter(h=>h!==S.client&&h!==S.server),...others];
+  if(t.asked) return order.find(h=>H(t.lhost).ifaces.some(i=>i.ip&&onNet(h,i.net)))||t.lhost;
+  if(t.scope==='lo') return t.lhost;
+  return order.find(h=>canUse(h,t))||t.lhost;
+}
+function pickDefaultTarget(S){
+  const t=(S&&S.tunnels&&S.tunnels.find(x=>x.ok))||liveTunnels()[0];
+  if(t){const f=defaultSender(t);setSender(f);setTarget(`${defaultAddr(f,t)}:${t.lport}`);}
+}
+function pickRedTarget(r){
+  const others=T.hosts.map(h=>h.id).filter(h=>h!==r.host&&canReach(h,r.host,r.scope));
+  const f=r.scope==='lo'||!others.length?r.host:(others.find(h=>h!=='laptop')&&r.host==='laptop'?others[0]:others.find(h=>h==='laptop')||others[0]);
+  setSender(f);setTarget(`${addrFor(f,r.host,r.scope,false)}:${r.lport}`);
+}
+
+/* ---------- running jobs card ---------- */
+function redNote(r){
+  const D=locate(r.host,r.taddr);let s;
+  if(D.err) s=`${r.taddr} can't be resolved on ${nm(r.host)}`;
+  else if(!D.host) s=`no host has the address ${r.taddr}`;
+  else if(!D.route) s=`${nm(r.host)} can't reach ${r.taddr}: no shared network`;
+  else{
+    const ls=listenersAt(D.host,r.tport),L=ls.find(x=>scopeAllows(x.scope,D.iface));
+    const svc=svcAt(D.host,r.tport);
+    s=L?`relays into the ${listenerWhat(L,D.iface)} on ${nm(D.host)}`:svc&&scopeAllows(svc.bind,D.iface)?`relays to ${svc.name} on ${nm(D.host)}:${r.tport}`:`nothing answers at ${r.taddr}:${r.tport} right now`;
+  }
+  return s+(r.oneway?' · forward only, no reply path':'');
+}
+function sessHTML(S){
+  const through=[...S.via.map(v=>'#'+v),...(S.viaReds||[]).map(v=>'#'+v)];
+  const head=`<div class="shead"><span class="sid">#${S.id}</span><span>${S.conn?`ssh ${esc(nm(S.client))} → ${esc(nm(S.server))}:${S.port}`:`ssh on ${esc(nm(S.client))}, disconnected`}</span>${through.length?`<span class="via">via ${esc(S.entry)}, through ${through.join(', ')}</span>`:''}<button class="tool sm" type="button" data-close="${S.id}" aria-label="Close SSH session ${S.id}">Close</button></div><code class="scmd">${esc(S.cmd)}</code>`;
+  if(!S.conn) return `<div class="sess off">${head}<span class="why">${esc(S.why||'Not connected')}</span></div>`;
+  const fw=S.tunnels.map(t=>{
+    if(!t.ok) return `<div class="lst fail"><span class="head">-${t.type} ${esc(t.raw)}</span><span class="why">${esc(t.why)}</span></div>`;
+    const who=T.hosts.map(h=>h.id).filter(h=>canUse(h,t));
+    return `<div class="lst ${t.type}"><span class="head">-${t.type} ${esc(t.raw)}</span>
+      <span class="note">listens on ${esc(nm(t.lhost))} ${scopeIP(t.scope)}:${t.lport} · ${esc(t.dhost)} is read on ${esc(nm(t.far))}</span>
+      ${t.note?`<span class="note">${esc(t.note)}</span>`:''}
+      <div class="chips"><small>send a packet from:</small>${who.map(h=>`<button class="chip" type="button" data-from="${esc(h)}" data-to="${esc(defaultAddr(h,t))}:${t.lport}">${esc(nm(h))}</button>`).join('')}</div></div>`;
+  }).join('')||'<p class="empty">No -L or -R forwards in this session.</p>';
+  return `<div class="sess">${head}${fw}</div>`;
+}
+function redHTML(r){
+  const who=T.hosts.map(h=>h.id).filter(h=>canReach(h,r.host,r.scope));
+  return `<div class="sess"><div class="shead"><span class="sid relay">#${r.id}</span><span>${esc(toolName(r.tool))} on ${esc(nm(r.host))}</span><button class="tool sm" type="button" data-stop="${r.id}" aria-label="Stop job ${r.id}">${r.tool==='netsh'?'Delete':'Stop'}</button></div><code class="scmd">${esc(r.cmd)}</code>
+    <div class="lst relay"><span class="head">${scopeIP(r.scope)}:${r.lport} ${r.oneway?'⇢':'↦'} ${esc(r.taddr)}:${r.tport}</span>
+    <span class="note">${esc(redNote(r))}</span>
+    <div class="chips"><small>send a packet from:</small>${who.map(h=>`<button class="chip" type="button" data-from="${esc(h)}" data-to="${esc(addrFor(h,r.host,r.scope,false))}:${r.lport}">${esc(nm(h))}</button>`).join('')}</div></div></div>`;
+}
+function renderRunning(){
+  const b=$('#running');
+  const items=[...state.sessions.map(s=>({id:s.id,s})),...state.reds.map(r=>({id:r.id,r}))].sort((a,c)=>a.id-c.id);
+  $('#stop-all').hidden=!items.length;
+  if(!items.length){b.innerHTML='<p class="empty">Nothing running yet. Click a host, then start ssh, socat, ncat, an nc relay or a netsh portproxy in the terminal. Each one keeps running and gets a job number.</p>';return;}
+  b.innerHTML=items.map(x=>x.s?sessHTML(x.s):redHTML(x.r)).join('');
+}
+
+/* ---------- sshd_config card ---------- */
+function renderCfg(){
+  const list=T.hosts.filter(h=>h.sshd);
+  if(!list.some(h=>h.id===state.cfgHost)) state.cfgHost=list.length?list[0].id:null;
+  const pick=$('#cfg-host'),h=state.cfgHost&&H(state.cfgHost);
+  pick.innerHTML=list.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+  $('#cfg-pick-row').hidden=list.length<2;
+  $('#cfg-rows').hidden=!h;
+  if(!h){$('#cfg-path').textContent=state.mode==='sandbox'?'No host runs an SSH server yet. Select a host and turn on "Runs an SSH server".':'No SSH server in this layout.';return;}
+  pick.value=h.id;
+  $('#cfg-path').textContent=`# ${h.os==='windows'?'C:\\ProgramData\\ssh\\sshd_config':'/etc/ssh/sshd_config'} on ${h.name}${hostIPs(h.id).length?` (${hostIPs(h.id).join(', ')})`:''}`;
+  $('#gp').value=h.sshd.gp;$('#atf').value=h.sshd.atf;
+}
+function cfgChanged(){
+  const h=H(state.cfgHost);if(!h||!h.sshd) return;
+  h.sshd.gp=$('#gp').value;h.sshd.atf=$('#atf').value;
+  saveSandbox();
+  pushLog({c:'dim',t:`# ${h.name}: GatewayPorts ${h.sshd.gp}, AllowTcpForwarding ${h.sshd.atf} (sshd reloaded)`});
+  if(state.sessions.length) pushLog({c:'dim',t:'# reconnecting the open SSH sessions with the same commands'});
+  replay();
+  state.sessions.filter(s=>!s.conn).forEach(s=>pushLog({c:'err',t:`[#${s.id}] can't reconnect: ${s.why}`}));
+  renderLog();resetPlayer();renderAll();
+}
+function resim(){resetPlayer();replay();renderAll();}
+function renderAll(){renderDiagram();renderTargets();renderRunning();renderCfg();}
+
+/* ---------- saving, export, import ---------- */
+const STORE='finallab-sandbox';
+function saveSandbox(){if(state.mode!=='sandbox')return;try{localStorage.setItem(STORE,JSON.stringify(exportObj()));}catch(e){}}
+function exportObj(){return {format:'final-lab',version:1,networks:T.networks,hosts:T.hosts};}
+const GP=['no','yes','clientspecified'],ATF=['yes','local','remote','no'];
+// Turn an imported object into a safe topology, or throw a message for the student.
+// Maps exported from the advanced SSH lab load too; their hosts become Linux.
+function sanitize(o){
+  if(!o||typeof o!=='object'||Array.isArray(o)) throw 'This isn\'t a network map. Export one from the sandbox to see the format.';
+  if(o.format&&o.format!=='final-lab'&&o.format!=='ssh-tunnel-lab') throw `This file is a "${String(o.format).slice(0,40)}" file, not a network map.`;
+  const nets=Array.isArray(o.networks)?o.networks:[],hosts=o.hosts;
+  if(!Array.isArray(hosts)) throw 'The map has no "hosts" list.';
+  if(nets.length>40||hosts.length>40) throw 'Maps can have at most 40 hosts and 40 networks.';
+  const str=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
+  const num=(v,d)=>Number.isFinite(+v)&&v!==null&&v!==''?Math.max(-3000,Math.min(5000,Math.round(+v))):d;
+  const ids=new Set(['laptop']);
+  const fresh=(s,p)=>{const id=typeof s==='string'&&/^[A-Za-z0-9_-]{1,32}$/.test(s)&&!ids.has(s)?s:p+uid();ids.add(id);return id;};
+  const netMap={},networks=[];
+  nets.forEach((n,i)=>{
+    if(!n||typeof n!=='object') throw `Network ${i+1} isn't an object.`;
+    const p=cidrParts(n.cidr);if(!p) throw `Network ${i+1} (${str(n.name,32)||'unnamed'}) has an invalid subnet: ${str(String(n.cidr),40)}. Use a form like 10.1.0.0/24.`;
+    const id=fresh(n.id,'n');netMap[n.id]=id;
+    networks.push({id,name:str(n.name,32)||`Network ${i+1}`,cidr:normCidr(p),x:num(n.x,200+i*220),y:num(n.y,70)});
+  });
+  let li=hosts.findIndex(h=>h&&h.id==='laptop');
+  if(li<0) li=hosts.findIndex(h=>h&&typeof h.name==='string'&&h.name.toLowerCase()==='laptop');
+  const names=new Set(),outH=[];
+  hosts.forEach((h,i)=>{
+    if(!h||typeof h!=='object') throw `Host ${i+1} isn't an object.`;
+    const me=i===li,id=me?'laptop':fresh(h.id,'h');
+    let name=me?'laptop':(str(h.name,24).replace(/[^A-Za-z0-9.-]/g,'-')||'host');
+    if(!me){let k=2,base=name;while(names.has(name.toLowerCase())||name.toLowerCase()==='laptop')name=`${base}-${k++}`;}
+    names.add(name.toLowerCase());
+    const seenNet=new Set(),ifaces=[];
+    (Array.isArray(h.ifaces)?h.ifaces:[]).slice(0,8).forEach(f=>{
+      if(!f||!(f.net in netMap)||seenNet.has(f.net)) return;
+      seenNet.add(f.net);
+      const ip=str(f.ip,15);
+      ifaces.push({net:netMap[f.net],ip:usableIP(ip)?ip:''});
+    });
+    const seenPort=new Set(),svcs=[];
+    (Array.isArray(h.services)?h.services:[]).slice(0,10).forEach(s=>{
+      const port=s&&toPort(s.port);if(!port||seenPort.has(port))return;seenPort.add(port);
+      svcs.push({port,name:str(s.name,24)||'service',bind:s.bind==='lo'||s.bind==='127.0.0.1'?'lo':'all'});
+    });
+    let sshd=null;
+    if(h.sshd&&typeof h.sshd==='object'){
+      const sp=toPort(h.sshd.port)||22;
+      if(!seenPort.has(sp)) sshd={port:sp,gp:GP.includes(h.sshd.gp)?h.sshd.gp:'no',atf:ATF.includes(h.sshd.atf)?h.sshd.atf:'yes'};
+    }
+    outH.push({id,name,role:str(h.role,16),os:!me&&h.os==='windows'?'windows':'linux',x:num(h.x,120+i*220),y:num(h.y,230),ifaces,services:svcs,sshd});
+  });
+  if(li<0) outH.unshift({id:'laptop',name:'laptop',role:'student',os:'linux',x:120,y:230,ifaces:[],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null});
+  return {networks,hosts:outH};
+}
+function loadSandbox(){
+  try{const raw=localStorage.getItem(STORE);if(raw) return sanitize(JSON.parse(raw));}catch(e){}
+  return clone(LAYOUTS.final.topo);
+}
+function replaceSandbox(topo,what){
+  state.sandbox=topo;T=topo;state.sel=null;state.term='laptop';
+  saveSandbox();
+  stopAll();
+  pushLog({c:'dim',t:`# ${what}: ${topo.hosts.length} hosts, ${topo.networks.length} networks. Everything that was running has stopped.`});
+  $('#cmd').value='';
+  resetPlayer();renderPrompt();renderLog();renderAll();renderInspector();setSender('laptop');
+}
+const dlg=$('#io-dlg');let ioMode='export';
+function openIO(mode){
+  ioMode=mode;
+  $('#io-msg').textContent='';
+  $('#io-title').textContent=mode==='export'?'Export network map':'Import network map';
+  $('#io-help').textContent=mode==='export'
+    ?'Copy this JSON and keep it, or send it to someone else. Import it later to get the same network back: positions, operating systems and sshd_config included.'
+    :'Paste an exported map, or choose a .json file. It replaces your current sandbox network. Maps from the advanced SSH lab work too.';
+  $('#io-text').readOnly=mode==='export';
+  $('#io-text').value=mode==='export'?JSON.stringify(exportObj(),null,2):'';
+  $('#io-file-wrap').hidden=mode==='export';
+  $('#io-file').value='';
+  $('#io-main').textContent=mode==='export'?'Copy JSON':'Import';
+  // Downloads only work when the page isn't framed (GitHub Pages); framed viewers copy instead.
+  $('#io-dl').hidden=mode!=='export'||window.self!==window.top;
+  if(dlg.showModal) dlg.showModal(); else dlg.setAttribute('open','');
+  if(mode==='import') $('#io-text').focus();
+}
+function closeIO(){if(dlg.close)dlg.close();else dlg.removeAttribute('open');}
+$('#io-close').addEventListener('click',closeIO);
+$('#io-main').addEventListener('click',()=>{
+  const ta=$('#io-text');
+  if(ioMode==='export'){
+    const done=()=>{$('#io-msg').textContent='';$('#io-main').textContent='Copied';setTimeout(()=>$('#io-main').textContent='Copy JSON',1500);};
+    const fallback=()=>{ta.focus();ta.select();$('#io-msg').textContent='Copying is blocked here. The text is selected: press Ctrl+C or ⌘C.';};
+    try{navigator.clipboard.writeText(ta.value).then(done,fallback);}catch(e){fallback();}
+    return;
+  }
+  let o;
+  try{o=JSON.parse(ta.value);}catch(e){$('#io-msg').textContent='That isn\'t valid JSON. Paste the whole exported map, from the first { to the last }.';return;}
+  try{replaceSandbox(sanitize(o),'imported map');closeIO();}catch(err){$('#io-msg').textContent=typeof err==='string'?err:'This map couldn\'t be read.';}
+});
+$('#io-dl').addEventListener('click',()=>{
+  const b=new Blob([$('#io-text').value],{type:'application/json'}),a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download='network-map.json';document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+});
+$('#io-file').addEventListener('change',e=>{
+  const f=e.target.files&&e.target.files[0];if(!f) return;
+  if(f.size>500000){$('#io-msg').textContent='That file is too large to be a network map.';return;}
+  const r=new FileReader();r.onload=()=>{$('#io-text').value=String(r.result);$('#io-msg').textContent='';};r.readAsText(f);
+});
+
+/* ---------- editing ---------- */
+const snap=v=>Math.round(v/10)*10;
+function topoChanged(){saveSandbox();resim();}
+function select(id){
+  if(state.sel===id) return;
+  state.sel=id;renderDiagram();renderInspector();
+}
+// Clicking a host opens its terminal (and, in the sandbox, its settings). Clicking a network selects it.
+function clickNode(id){
+  if(H(id)){
+    state.term=id;renderPrompt();setSender(id);
+    if(state.mode==='sandbox'){state.sel=id;renderInspector();}
+    renderDiagram();
+  } else if(state.mode==='sandbox') select(id);
+}
+function spotFree(x,y){return !T.hosts.some(h=>Math.abs(h.x-x)<200&&Math.abs(h.y-y)<110)&&!T.networks.some(n=>Math.abs(n.x-x)<170&&Math.abs(n.y-y)<60);}
+function findSpot(x,y){for(let k=0;k<60;k++){const cx=x+(k%6)*210,cy=y+Math.floor(k/6)*140;if(spotFree(cx,cy))return {x:cx,y:cy};}return {x,y:y+220};}
+function addHost(netId){
+  if(T.hosts.length>=40) return;
+  let k=1;while(T.hosts.some(h=>h.name==='server'+k))k++;
+  const n=netId&&N(netId);
+  const p=n?findSpot(n.x,n.y+170):findSpot(H('laptop').x+230,H('laptop').y);
+  const h={id:'h'+uid(),name:'server'+k,role:'server',os:'linux',x:p.x,y:p.y,ifaces:[],services:[{port:80,name:'web',bind:'all'}],sshd:null};
+  T.hosts.push(h);
+  if(n) h.ifaces.push({net:n.id,ip:nextIP(n.id)});
+  state.sel=h.id;topoChanged();renderInspector();
+}
+function addNet(){
+  if(T.networks.length>=40) return;
+  let k=1;const used=new Set(T.networks.map(n=>n.cidr));
+  while(used.has(`10.${k}.0.0/24`))k++;
+  let j=1;while(T.networks.some(n=>n.name==='Network '+j))j++;
+  const y=T.networks.length?Math.min(...T.networks.map(n=>n.y)):70;
+  const p=findSpot(T.networks.length?Math.max(...T.networks.map(n=>n.x))+220:H('laptop').x,y);
+  const n={id:'n'+uid(),name:'Network '+j,cidr:`10.${k}.0.0/24`,x:p.x,y:p.y};
+  T.networks.push(n);state.sel=n.id;topoChanged();renderInspector();
+}
+// Stop whatever runs on a host that is going away (or changing OS), and anything that ran through it.
+function stopOnHost(id,pred,why){
+  const ss=state.sessions.filter(s=>s.client===id&&(!pred||pred({session:s}))).map(s=>s.id);
+  const rs=state.reds.filter(r=>r.host===id&&(!pred||pred({red:r}))).map(r=>r.id);
+  if(ss.length||rs.length){pushLog({c:'dim',t:`# ${why}: stopped #${[...ss,...rs].sort((a,b)=>a-b).join(', #')}`});stopItems(ss,rs,true);renderLog();}
+}
+function deleteSel(){
+  const id=state.sel;if(!id||id==='laptop') return;
+  if(H(id)){
+    stopOnHost(id,null,`${nm(id)} was deleted`);
+    delete state.fifos[id];
+    T.hosts=T.hosts.filter(h=>h.id!==id);
+    if(state.term===id){state.term='laptop';renderPrompt();}
+  }
+  else {T.networks=T.networks.filter(n=>n.id!==id);T.hosts.forEach(h=>h.ifaces=h.ifaces.filter(i=>i.net!==id));}
+  if(state.mode==='sandbox') state.sandbox=T;
+  state.sel=null;topoChanged();renderInspector();
+}
+function ipWarn(h,f){
+  if(!f.ip) return 'No address: outbound only, like a laptop behind a home router.';
+  const n=N(f.net);
+  if(n&&!inCidr(f.ip,n.cidr)) return `${f.ip} is outside ${n.cidr}.`;
+  const dup=T.hosts.find(x=>x!==h&&x.ifaces.some(i=>i.ip===f.ip));
+  return dup?`${dup.name} also uses ${f.ip}.`:'';
+}
+let inspMsg='';
+function renderInspector(){
+  if(state.mode!=='sandbox') return;
+  const b=$('#insp'),title=$('#insp-title'),id=state.sel,h=id&&H(id),n=id&&!h&&N(id);
+  $('#del-node').disabled=!((h&&id!=='laptop')||n);
+  const msg=inspMsg?`<p class="msg" role="alert">${esc(inspMsg)}</p>`:'';inspMsg='';
+  if(!h&&!n){
+    title.textContent='Edit the network';
+    b.innerHTML=`${msg}<p class="hintline">Click a host to open its terminal and edit it, or click a network to edit it. Drag either to move it. Use <b>+ Host</b> and <b>+ Network</b> above the diagram to add more.</p><p class="me-note">The laptop is your station. It's always here.</p>`;
+    return;
+  }
+  if(n){
+    title.textContent='Network';
+    const members=T.hosts.filter(x=>onNet(x.id,n.id));
+    b.innerHTML=`${msg}<label class="field">Name<input class="txt" id="f-nname" data-f="nname" value="${esc(n.name)}" maxlength="32"></label>
+      <label class="field">Subnet<input class="txt" id="f-cidr" data-f="cidr" value="${esc(n.cidr)}" spellcheck="false"></label>
+      <p class="hintline">${members.length?'On this network: '+members.map(m=>esc(m.name)).join(', '):'No hosts yet.'}</p>
+      <div class="btnrow"><button class="tool" id="f-addhere" data-act="add-host-here" type="button">+ Host on this network</button><button class="tool danger" id="f-delnet" data-act="del" type="button">Delete network</button></div>`;
+    return;
+  }
+  const me=h.id==='laptop';
+  title.textContent=me?'Your laptop':'Host';
+  const netOpts=sel=>T.networks.map(x=>`<option value="${esc(x.id)}"${x.id===sel?' selected':''}>${esc(x.name)} · ${esc(x.cidr)}</option>`).join('');
+  const ifs=h.ifaces.map((f,k)=>{const w=ipWarn(h,f);return `<div class="irow"><select id="if-net-${k}" data-f="ifnet" data-i="${k}" aria-label="Network">${netOpts(f.net)}</select><input class="txt" id="if-ip-${k}" data-f="ifip" data-i="${k}" value="${esc(f.ip)}" placeholder="no address (NAT)" aria-label="IP address" spellcheck="false"><button class="rm" id="if-rm-${k}" type="button" data-act="rm-if" data-i="${k}" aria-label="Remove this interface">×</button></div>${w?`<p class="warn">${esc(w)}</p>`:''}`;}).join('');
+  const svs=h.services.map((s,k)=>`<div class="srow"><input class="txt" id="sv-port-${k}" data-f="svport" data-i="${k}" value="${s.port}" inputmode="numeric" aria-label="Port"><input class="txt" id="sv-name-${k}" data-f="svname" data-i="${k}" value="${esc(s.name)}" maxlength="24" aria-label="Service name"><select id="sv-bind-${k}" data-f="svbind" data-i="${k}" aria-label="Listens on"><option value="all"${s.bind==='all'?' selected':''}>0.0.0.0</option><option value="lo"${s.bind==='lo'?' selected':''}>127.0.0.1</option></select><button class="rm" id="sv-rm-${k}" type="button" data-act="rm-svc" data-i="${k}" aria-label="Remove this service">×</button></div>`).join('');
+  b.innerHTML=`${msg}
+    ${me?'<p class="me-note">Your station. It can\'t be deleted or renamed, and it runs Linux.</p>':''}
+    <div class="row2"><label class="field">Name<input class="txt" id="f-name" data-f="name" value="${esc(h.name)}" maxlength="24" ${me?'readonly':''}></label>
+    <label class="field">Label<input class="txt" id="f-role" data-f="role" value="${esc(h.role)}" maxlength="16"></label></div>
+    ${me?'':`<label class="field">Operating system<select id="f-os" data-f="os"><option value="linux"${h.os!=='windows'?' selected':''}>Linux: ssh, socat, ncat, nc</option><option value="windows"${h.os==='windows'?' selected':''}>Windows: ssh, netsh portproxy</option></select></label>`}
+    <label class="chk"><input type="checkbox" id="f-sshd" data-f="sshd" ${h.sshd?'checked':''}> Runs an SSH server</label>
+    ${h.sshd?`<label class="field">SSH port<input class="txt" id="f-sshport" data-f="sshport" value="${h.sshd.port}" inputmode="numeric"></label>`:''}
+    <h3>Interfaces</h3>
+    ${ifs||'<p class="hintline">Not on any network yet.</p>'}
+    <div class="btnrow"><button class="tool" id="f-addif" type="button" data-act="add-if" ${T.networks.some(x=>!onNet(h.id,x.id))?'':'disabled'}>+ Interface</button></div>
+    <h3>Services</h3>
+    ${svs||'<p class="hintline">Nothing listening.</p>'}
+    <div class="btnrow"><button class="tool" id="f-addsvc" type="button" data-act="add-svc">+ Service</button>${me?'':'<button class="tool danger" id="f-delhost" type="button" data-act="del">Delete host</button>'}</div>`;
+}
+function editField(f,inp){
+  const h=H(state.sel),n=N(state.sel),i=+inp.dataset.i,v=inp.type==='checkbox'?inp.checked:inp.value.trim();
+  switch(f){
+    case 'name':{
+      const s=v.replace(/[^A-Za-z0-9.-]/g,'-').slice(0,24);
+      if(!s) inspMsg='A host needs a name.';
+      else if(s.toLowerCase()==='laptop'||T.hosts.some(x=>x!==h&&x.name.toLowerCase()===s.toLowerCase())) inspMsg=`Another host is already called ${s}.`;
+      else {h.name=s;renderPrompt();}
+      break;}
+    case 'role': h.role=v.slice(0,16);break;
+    case 'os':{
+      if(h.id==='laptop') break;
+      h.os=v==='windows'?'windows':'linux';
+      stopOnHost(h.id,x=>x.red&&TOOLOS[x.red.tool]!==h.os,`${h.name} now runs ${h.os==='windows'?'Windows':'Linux'}`);
+      delete state.fifos[h.id];renderPrompt();
+      break;}
+    case 'sshd':{
+      if(v){let p=22;while(h.services.some(s=>s.port===p))p=p===22?2222:p+1;h.sshd={port:p,gp:'no',atf:'yes'};}
+      else h.sshd=null;
+      break;}
+    case 'sshport':{const p=toPort(v);if(!p)inspMsg='Ports run from 1 to 65535.';else if(h.services.some(s=>s.port===p))inspMsg=`Port ${p} is already used by a service on ${h.name}.`;else h.sshd.port=p;break;}
+    case 'ifnet':{
+      if(h.ifaces.some((x,k)=>k!==i&&x.net===v)){inspMsg=`${h.name} is already on that network.`;break;}
+      const f2=h.ifaces[i];f2.net=v;if(f2.ip&&!inCidr(f2.ip,N(v).cidr))f2.ip=nextIP(v);break;}
+    case 'ifip':
+      if(v===''||usableIP(v)) h.ifaces[i].ip=v;
+      else inspMsg=`${v} isn't a usable IPv4 address. Leave it empty for an outbound-only (NAT) link.`;
+      break;
+    case 'svport':{const p=toPort(v);if(!p)inspMsg='Ports run from 1 to 65535.';else if(h.services.some((s,k)=>k!==i&&s.port===p)||(h.sshd&&h.sshd.port===p))inspMsg=`Something on ${h.name} already listens on ${p}.`;else h.services[i].port=p;break;}
+    case 'svname': h.services[i].name=(v||'service').slice(0,24);break;
+    case 'svbind': h.services[i].bind=v==='lo'?'lo':'all';break;
+    case 'nname': n.name=(v||'Network').slice(0,32);break;
+    case 'cidr':{const p=cidrParts(v);if(p)n.cidr=normCidr(p);else inspMsg='Use a subnet like 10.1.0.0/24, with a prefix from /8 to /30.';break;}
+  }
+  topoChanged();
+  // Rebuild the form after focus has moved, then put focus back where the student went.
+  setTimeout(()=>{const a=document.activeElement&&document.activeElement.id;renderInspector();if(a){const e=document.getElementById(a);if(e)e.focus();}},0);
+}
+function act(a,i){
+  const h=H(state.sel);
+  if(a==='add-if'){const free=T.networks.find(x=>!onNet(h.id,x.id));if(free)h.ifaces.push({net:free.id,ip:nextIP(free.id)});}
+  else if(a==='rm-if') h.ifaces.splice(i,1);
+  else if(a==='add-svc'){if(h.services.length>=10)return;let p=8080;while(h.services.some(s=>s.port===p)||(h.sshd&&h.sshd.port===p))p++;h.services.push({port:p,name:'web',bind:'all'});}
+  else if(a==='rm-svc') h.services.splice(i,1);
+  else if(a==='del') return deleteSel();
+  else if(a==='add-host-here') return addHost(state.sel);
+  topoChanged();renderInspector();
+}
+$('#insp').addEventListener('change',e=>{const f=e.target.dataset&&e.target.dataset.f;if(f)editField(f,e.target);});
+$('#insp').addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&!b.disabled)act(b.dataset.act,+b.dataset.i);});
+$('#add-host').addEventListener('click',()=>addHost(N(state.sel)?state.sel:null));
+$('#add-net').addEventListener('click',addNet);
+$('#del-node').addEventListener('click',deleteSel);
+
+/* ---------- dragging and keyboard moves ---------- */
+const svg=$('#net');let drag=null,dragRAF=0;
+function svgPt(e){const m=svg.getScreenCTM();if(!m)return {x:0,y:0};const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(m.inverse());return {x:p.x,y:p.y};}
+const nodeObj=id=>H(id)||N(id);
+svg.addEventListener('pointerdown',e=>{
+  if(e.button!==0) return;
+  const g=e.target.closest('[data-node]');
+  if(!g){if(state.mode==='sandbox')select(null);return;}
+  const o=nodeObj(g.dataset.node),p=svgPt(e);
+  drag={id:g.dataset.node,ox:o.x,oy:o.y,px:p.x,py:p.y,moved:false};
+  svg.setPointerCapture(e.pointerId);e.preventDefault();
+});
+svg.addEventListener('pointermove',e=>{
+  if(!drag) return;
+  const p=svgPt(e),dx=p.x-drag.px,dy=p.y-drag.py;
+  if(!drag.moved){if(Math.hypot(dx,dy)<4)return;drag.moved=true;resetPlayer();frozenVB=svg.getAttribute('viewBox');svg.classList.add('dragging');}
+  const o=nodeObj(drag.id);o.x=snap(drag.ox+dx);o.y=snap(drag.oy+dy);
+  if(!dragRAF) dragRAF=requestAnimationFrame(()=>{dragRAF=0;renderDiagram();});
+});
+function endDrag(){
+  if(!drag) return;
+  const d=drag;drag=null;svg.classList.remove('dragging');
+  if(d.moved){frozenVB=null;saveSandbox();renderDiagram();}
+  else clickNode(d.id);
+}
+svg.addEventListener('pointerup',endDrag);
+svg.addEventListener('pointercancel',endDrag);
+svg.addEventListener('keydown',e=>{
+  const g=e.target.closest&&e.target.closest('[data-node]');if(!g) return;
+  const id=g.dataset.node,o=nodeObj(id),k=e.shiftKey?50:10;
+  const mv={ArrowLeft:[-k,0],ArrowRight:[k,0],ArrowUp:[0,-k],ArrowDown:[0,k]}[e.key];
+  if(mv){e.preventDefault();resetPlayer();o.x+=mv[0];o.y+=mv[1];saveSandbox();renderDiagram();return;}
+  if(e.key==='Enter'||e.key===' '){e.preventDefault();clickNode(id);return;}
+  if((e.key==='Delete'||e.key==='Backspace')&&state.mode==='sandbox'){e.preventDefault();state.sel=id;deleteSel();}
+});
+
+/* ---------- start-from layouts ---------- */
+let pending=null;
+const pick=$('#layout-pick');
+pick.innerHTML='<option value="">Start from…</option>'+Object.entries(LAYOUTS).map(([k,l])=>`<option value="${k}">${esc(l.name)}</option>`).join('');
+pick.addEventListener('change',()=>{
+  const k=pick.value;pick.value='';if(!k) return;
+  pending=k;$('#confirm-msg').textContent=`Replace your sandbox network with "${LAYOUTS[k].name}"? Export first if you want to keep it.`;
+  $('#confirm').hidden=false;$('#confirm-yes').focus();
+});
+$('#confirm-yes').addEventListener('click',()=>{$('#confirm').hidden=true;if(pending)replaceSandbox(clone(LAYOUTS[pending].topo),`loaded ${LAYOUTS[pending].name}`);pending=null;});
+$('#confirm-no').addEventListener('click',()=>{$('#confirm').hidden=true;pending=null;});
+$('#export-btn').addEventListener('click',()=>openIO('export'));
+$('#import-btn').addEventListener('click',()=>openIO('import'));
+
+/* ---------- examples (written for the Final layout) ---------- */
+const EXAMPLES=[
+  ['laptop','ssh -L: appsrv web UI on 127.0.0.1:8080','ssh alex@203.0.113.10 -L 8080:10.0.0.50:8080'],
+  ['laptop','ssh -R: dev app on bastion 127.0.0.1:8000','ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000'],
+  ['bastion','socat: web UI on 203.0.113.10:8080','socat TCP-LISTEN:8080 TCP:10.0.0.50:8080'],
+  ['bastion','socat: loopback only (can the laptop use it?)','socat TCP-LISTEN:8081,bind=127.0.0.1 TCP:10.0.0.50:8080'],
+  ['bastion','ncat: postgres on 203.0.113.10:5432','ncat -l 5432 --sh-exec "ncat 10.0.0.50 5432"'],
+  ['bastion','nc + named pipe: two-way relay','mkfifo /tmp/relay; nc -l 15432 < /tmp/relay | nc 10.0.0.50 5432 > /tmp/relay'],
+  ['bastion','nc pipe without a fifo: forward only (the trap)','nc -l 15433 | nc 10.0.0.50 5432'],
+  ['laptop','chain: ssh -L into a socat on the bastion','ssh alex@203.0.113.10 -L 15432:127.0.0.1:15432'],
+  ['winrelay','netsh: DMZ app on 10.0.0.2:3000','netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50'],
+  ['bastion','chain: socat into winrelay\'s portproxy','socat TCP-LISTEN:3000 TCP:10.0.0.2:3000'],
+  ['winrelay','netsh: list the rules','netsh interface portproxy show all'],
+  ['winrelay','test a port','Test-NetConnection 172.16.0.50 -Port 3000'],
+  ['laptop','test a port','nc -zv 203.0.113.10 3000']
+];
+const ex=$('#examples');
+ex.innerHTML='<option value="">Load an example…</option>'+EXAMPLES.map((x,i)=>`<option value="${i}">${esc(x[0])} · ${esc(x[1])}</option>`).join('');
+ex.addEventListener('change',()=>{
+  if(ex.value==='') return;
+  const [hn,,c]=EXAMPLES[+ex.value];ex.value='';
+  const h=T.hosts.find(x=>x.name===hn);
+  if(!h){pushLog({c:'dim',t:`# this example runs on "${hn}", which isn't in your network. Load the Final layout from "Start from…" first.`});renderLog();return;}
+  clickNode(h.id);$('#cmd').value=c;$('#cmd').focus();
+});
+
+/* ---------- challenges ---------- */
+// Connection tests send from a host to an address; cfg tests check an sshd_config value was left alone.
+const TAGS={L:['L','ssh + netsh'],relay:['relay','socat ×2'],nc:['relay','ssh + nc'],C:['C','chain'],R:['R','-R chain'],P:['P','pivot']};
+const CH=[
+  {t:'L',title:'Through the Windows door',
+   goal:'From the laptop, <code>http://127.0.0.1:3001</code> should open the internal app on dmzsrv (172.16.0.50:3000). The bastion can\'t reach the DMZ. Only winrelay can, and it has no SSH server.',
+   tests:[{from:'laptop',addr:'127.0.0.1',port:3001,e:{host:'dmzsrv',port:3000}}],
+   hint:'Give winrelay a portproxy into the DMZ first. Then point an ssh -L through the bastion at winrelay\'s corp address (10.0.0.2).',
+   sol:'On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50</code><br>On the <code>laptop</code>: <code>ssh alex@203.0.113.10 -L 3001:10.0.0.2:3000</code><br>The packet is encrypted only between the laptop and the bastion. The bastion → winrelay → dmzsrv hops are plain TCP.',
+   solSteps:[['winrelay','netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50'],['laptop','ssh alex@203.0.113.10 -L 3001:10.0.0.2:3000']]},
+  {t:'relay',title:'Shell beats policy',
+   goal:'The bastion\'s admin set <code>AllowTcpForwarding no</code>, so ssh -L and -R are refused. You still have a shell on the bastion. Make the web UI on appsrv (10.0.0.50:8080) open at <code>http://127.0.0.1:8080</code> on the laptop. Leave sshd_config as it is.',
+   cfg:{bastion:{atf:'no'}},
+   tests:[{from:'laptop',addr:'127.0.0.1',port:8080,e:{host:'appsrv',port:8080}},{cfg:['bastion','atf','no'],label:'bastion AllowTcpForwarding stays no'}],
+   hint:'socat doesn\'t ask sshd for permission. Relay on the bastion, then relay again on the laptop so that 127.0.0.1:8080 works.',
+   sol:'On <code>bastion</code>: <code>socat TCP-LISTEN:8080 TCP:10.0.0.50:8080</code><br>On the <code>laptop</code>: <code>socat TCP-LISTEN:8080,bind=127.0.0.1 TCP:203.0.113.10:8080</code><br>AllowTcpForwarding only governs sshd. A user with a shell can still relay ports, but now the web UI crosses the Internet in plaintext.',
+   solSteps:[['bastion','socat TCP-LISTEN:8080 TCP:10.0.0.50:8080'],['laptop','socat TCP-LISTEN:8080,bind=127.0.0.1 TCP:203.0.113.10:8080']]},
+  {t:'nc',title:'Fix the stall',
+   goal:'The laptop\'s <code>127.0.0.1:5432</code> forwards through SSH into an nc relay on the bastion (port 15432), which forwards to postgres on appsrv. Connections hang. Fix the relay on the bastion so postgres answers.',
+   preset:[['bastion','nc -l 15432 | nc 10.0.0.50 5432'],['laptop','ssh alex@203.0.113.10 -L 5432:127.0.0.1:15432']],
+   tests:[{from:'laptop',addr:'127.0.0.1',port:5432,e:{host:'appsrv',port:5432}}],
+   hint:'A shell pipe carries data one way. Stop the relay (kill %1 on the bastion), then rebuild it with a named pipe for the replies, or use socat.',
+   sol:'On <code>bastion</code>: <code>kill %1</code>, then <code>mkfifo /tmp/relay</code> and <code>nc -l 15432 &lt; /tmp/relay | nc 10.0.0.50 5432 &gt; /tmp/relay</code>. <code>socat TCP-LISTEN:15432 TCP:10.0.0.50:5432</code> also works. The SSH session doesn\'t need to change.',
+   solSteps:[['laptop','ssh alex@203.0.113.10 -L 5432:127.0.0.1:15432'],['bastion','mkfifo /tmp/relay'],['bastion','nc -l 15432 < /tmp/relay | nc 10.0.0.50 5432 > /tmp/relay']]},
+  {t:'C',title:'SSH through a portproxy',
+   goal:'dmzsrv\'s metrics service listens only on its own <code>127.0.0.1:9100</code>. Reach it at <code>127.0.0.1:9100</code> on the laptop. dmzsrv runs sshd, but only winrelay can reach it, and only the bastion can reach winrelay.',
+   tests:[{from:'laptop',addr:'127.0.0.1',port:9100,e:{host:'dmzsrv',port:9100}}],
+   hint:'A loopback-only service needs an SSH session that ends on dmzsrv itself. Build a path to dmzsrv:22 first (a portproxy on winrelay, then a -L through the bastion), then run a second ssh through it.',
+   sol:'On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenport=2222 connectport=22 connectaddress=172.16.0.50</code><br>On the <code>laptop</code>: <code>ssh alex@203.0.113.10 -L 2222:10.0.0.2:2222</code><br>Then: <code>ssh -p 2222 root@127.0.0.1 -L 9100:127.0.0.1:9100</code><br>The second session\'s SSH traffic travels inside the first, then through the portproxy.',
+   solSteps:[['winrelay','netsh interface portproxy add v4tov4 listenport=2222 connectport=22 connectaddress=172.16.0.50'],['laptop','ssh alex@203.0.113.10 -L 2222:10.0.0.2:2222'],['laptop','ssh -p 2222 root@127.0.0.1 -L 9100:127.0.0.1:9100']]},
+  {t:'R',title:'Call home from the DMZ',
+   goal:'dmzsrv must reach your laptop\'s dev app (127.0.0.1:3000) at <code>172.16.0.1:8000</code> on winrelay. Nothing can connect in to the laptop, and the bastion\'s <code>GatewayPorts</code> must stay <code>no</code>.',
+   tests:[{from:'dmzsrv',addr:'172.16.0.1',port:8000,e:{host:'laptop',port:3000}},{cfg:['bastion','gp','no'],label:'bastion GatewayPorts stays no'}],
+   hint:'An ssh -R gets the dev app onto the bastion, but only on its 127.0.0.1. Relay that onto the bastion\'s corp address with socat, then have winrelay forward the DMZ side to it.',
+   sol:'On the <code>laptop</code>: <code>ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000</code><br>On <code>bastion</code>: <code>socat TCP-LISTEN:8001,bind=10.0.0.1 TCP:127.0.0.1:8000</code><br>On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenaddress=172.16.0.1 listenport=8000 connectaddress=10.0.0.1 connectport=8001</code>',
+   solSteps:[['laptop','ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000'],['bastion','socat TCP-LISTEN:8001,bind=10.0.0.1 TCP:127.0.0.1:8000'],['winrelay','netsh interface portproxy add v4tov4 listenaddress=172.16.0.1 listenport=8000 connectaddress=10.0.0.1 connectport=8001']]},
+  {t:'P',title:'Pivot from the pivot',
+   goal:'appsrv needs dmzsrv\'s metrics (127.0.0.1:9100 on dmzsrv) at <code>10.0.0.2:9100</code> on winrelay. A portproxy alone can\'t reach a loopback-only service. Run the SSH client on winrelay itself.',
+   tests:[{from:'appsrv',addr:'10.0.0.2',port:9100,e:{host:'dmzsrv',port:9100}}],
+   hint:'Click winrelay. Its PowerShell has the OpenSSH client. Bind the -L listener to winrelay\'s corp address so appsrv can use it.',
+   sol:'On <code>winrelay</code>: <code>ssh -L 10.0.0.2:9100:127.0.0.1:9100 root@172.16.0.50</code><br>With -L, 127.0.0.1 is read on dmzsrv (the SSH server), and the listener sits on winrelay. <code>-g -L 9100:127.0.0.1:9100</code> also works but listens on every interface.',
+   solSteps:[['winrelay','ssh -L 10.0.0.2:9100:127.0.0.1:9100 root@172.16.0.50']]}
+];
+let solved=new Set();
+try{solved=new Set(JSON.parse(localStorage.getItem('finallab-solved')||'[]'));}catch(e){}
+function saveSolved(){try{localStorage.setItem('finallab-solved',JSON.stringify([...solved]));}catch(e){}}
+function renderChList(){
+  $('#chlist').innerHTML=CH.map((c,i)=>{const [cls,lab]=TAGS[c.t];return `<li><button type="button" data-i="${i}" aria-current="${i===state.ch}"><span class="n">${i+1}</span><span>${c.title}</span><span class="tg ${cls}">${lab}</span><span class="dot ${solved.has(c.title)?'done':''}"></span></button></li>`;}).join('');
+  $('#solved-count').textContent=` ${solved.size}/${CH.length}`;
+}
+function applyCfg(cfg){Object.entries(cfg||{}).forEach(([id,c])=>{const h=H(id);if(h&&h.sshd)Object.assign(h.sshd,c);});}
+// Put every sshd_config back the way the challenge starts.
+function resetCfg(c){
+  const base=LAYOUTS.final.topo;
+  T.hosts.forEach(h=>{const o=base.hosts.find(x=>x.id===h.id);if(h.sshd&&o&&o.sshd){h.sshd.gp=o.sshd.gp;h.sshd.atf=o.sshd.atf;}});
+  applyCfg(c.cfg);
+}
+function openChallenge(i){
+  state.ch=i;const c=CH[i];
+  T=clone(LAYOUTS.final.topo);applyCfg(c.cfg);
+  state.sel=null;state.cfgHost=null;
+  $('#lock-note').textContent=`${LAYOUTS.final.name} · fixed layout (click a host for its terminal; drag to tidy)`;
+  $('#cmd').value='';
+  $('#ch-title').textContent=`${i+1} · ${c.title}`;
+  $('#ch-goal').innerHTML=c.goal;
+  $('#ch-hint-text').textContent=c.hint;
+  $('#ch-sol-text').innerHTML=c.sol;
+  $('#ch-hint').open=false;$('#ch-sol').open=false;
+  $('#ch-results').textContent='';$('#ch-banner').hidden=true;
+  renderChList();
+  stopAll();logLines=[];resetPlayer();
+  (c.preset||[]).forEach(([h,cmd])=>runOn(h,cmd));
+  state.term='laptop';renderPrompt();
+  renderLog();renderAll();setSender('laptop');
+  if(c.preset) pickDefaultTarget(state.sessions[state.sessions.length-1]);
+}
+let lastChecks=[];
+const testLabel=t=>t.cfg?t.label:`${nm(t.from)} → ${t.addr}:${t.port}`;
+function runTest(t){
+  if(t.cfg){const [h,k,v]=t.cfg,x=H(h);const cur=x&&x.sshd?x.sshd[k]:'';return {t,pass:cur===v,cur};}
+  const tr=trace(t.from,t.addr,t.port);
+  const pass=t.e==='fail'?!tr.ok:(tr.ok&&tr.final.host===t.e.host&&tr.final.port===t.e.port);
+  return {t,tr,pass};
+}
+function check(){
+  const c=CH[state.ch];
+  lastChecks=c.tests.map(runTest);
+  $('#ch-results').innerHTML=lastChecks.map((r,i)=>{
+    let exp,why='';
+    if(r.t.cfg){exp=`${r.t.cfg[1]==='gp'?'GatewayPorts':'AllowTcpForwarding'} should be ${r.t.cfg[2]}`;if(!r.pass)why=`it's ${r.cur} now`;}
+    else{
+      exp=r.t.e==='fail'?'should be blocked':`should reach ${svcAt(r.t.e.host,r.t.e.port).name} on ${nm(r.t.e.host)}`;
+      if(!r.pass) why=r.t.e==='fail'?`it got through: ${r.tr.reason.toLowerCase()}`:r.tr.ok?`${r.tr.reason}, not the expected service`:r.tr.reason;
+    }
+    return `<li class="${r.pass?'pass':'fail'}" data-k="${i}" tabindex="0"><span class="m">${r.pass?'✓':'✕'}</span><span class="d"><span>${esc(testLabel(r.t))}</span><span class="x">${esc(exp)}</span>${why?`<span class="why">${esc(why)}</span>`:''}</span></li>`;
+  }).join('');
+  const all=lastChecks.every(r=>r.pass);
+  $('#ch-banner').hidden=!all;
+  if(all){solved.add(c.title);saveSolved();renderChList();}
+  const conn=lastChecks.filter(r=>r.tr),show=conn.find(r=>!r.pass)||conn[0];
+  if(show){setSender(show.t.from);setTarget(`${show.t.addr}:${show.t.port}`);playAll(show.tr);}
+}
+function replayCheck(k){
+  const r=lastChecks[k];if(!r||!r.tr) return;
+  setSender(r.t.from);setTarget(`${r.t.addr}:${r.t.port}`);
+  playAll(trace(r.t.from,r.t.addr,r.t.port));
+}
+
+/* ---------- wiring ---------- */
+function setMode(m){
+  state.mode=m;
+  $('#tab-sandbox').setAttribute('aria-selected',m==='sandbox');
+  $('#tab-challenges').setAttribute('aria-selected',m==='challenges');
+  $('#panel-sandbox').hidden=m!=='sandbox';
+  $('#panel-sandbox-2').hidden=m!=='sandbox';
+  $('#panel-challenges').hidden=m!=='challenges';
+  $('#edit-tools').hidden=m!=='sandbox';
+  $('#file-tools').hidden=m!=='sandbox';
+  $('#lock-note').hidden=m==='sandbox';
+  $('#confirm').hidden=true;
+  $('#hint-click').textContent=m==='sandbox'
+    ?'Click a host to open its terminal (outlined, marked $_) and edit it. Drag hosts and networks to move them.'
+    :'Click a host to open its terminal (outlined, marked $_). Each host runs the tools its OS has.';
+  if(m==='challenges') openChallenge(state.ch);
+  else {T=state.sandbox;state.sel=null;state.term='laptop';$('#cmd').value='';stopAll();logLines=[];resetPlayer();renderPrompt();renderLog();renderAll();renderInspector();setSender('laptop');}
+}
+$('#tab-sandbox').addEventListener('click',()=>{if(state.mode!=='sandbox')setMode('sandbox');});
+$('#tab-challenges').addEventListener('click',()=>{if(state.mode!=='challenges')setMode('challenges');});
+function submitCmd(){const v=$('#cmd').value;$('#cmd').value='';if(v.trim()){hist.push(v);hpos=hist.length;}runOn(state.term,v);}
+$('#cmd-form').addEventListener('submit',e=>{e.preventDefault();submitCmd();});
+$('#cmd').addEventListener('keydown',e=>{
+  if(e.key==='ArrowUp'){if(hpos>0){hpos--;$('#cmd').value=hist[hpos]||'';e.preventDefault();}}
+  else if(e.key==='ArrowDown'){if(hpos<hist.length){hpos++;$('#cmd').value=hist[hpos]||'';e.preventDefault();}}
+});
+$('#stop-all').addEventListener('click',()=>{pushLog({c:'dim',t:'# stopped everything: SSH sessions, redirectors and portproxy rules'});stopAll();resetPlayer();renderLog();renderAll();});
+$('#clear-log').addEventListener('click',()=>{logLines=[];renderLog();});
+$('#gp').addEventListener('change',cfgChanged);
+$('#atf').addEventListener('change',cfgChanged);
+$('#cfg-host').addEventListener('change',()=>{state.cfgHost=$('#cfg-host').value;renderCfg();});
+$('#p-send').addEventListener('click',()=>playAll(newTrace()));
+$('#p-step').addEventListener('click',stepOnce);
+$('#p-reset').addEventListener('click',resetPlayer);
+$('#t-from').addEventListener('change',()=>{renderTargets();resetPlayer();});
+$('#t-to').addEventListener('change',resetPlayer);
+$('#running').addEventListener('click',e=>{
+  const c=e.target.closest('[data-close]');
+  if(c){resetPlayer();stopItems([+c.dataset.close],[]);renderLog();renderAll();return;}
+  const s=e.target.closest('[data-stop]');
+  if(s){resetPlayer();stopItems([],[+s.dataset.stop]);renderLog();renderAll();return;}
+  const b=e.target.closest('.chip');if(!b) return;
+  setSender(b.dataset.from);setTarget(b.dataset.to);
+  playAll(newTrace());
+});
+$('#chlist').addEventListener('click',e=>{const b=e.target.closest('button');if(b)openChallenge(+b.dataset.i);});
+$('#ch-check').addEventListener('click',()=>{
+  // A command still sitting in the terminal is run first, as if Enter had been pressed.
+  if($('#cmd').value.trim()) submitCmd();
+  check();
+});
+$('#ch-reset').addEventListener('click',()=>openChallenge(state.ch));
+$('#ch-apply').addEventListener('click',()=>{
+  const c=CH[state.ch];
+  stopAll();resetPlayer();$('#cmd').value='';
+  resetCfg(c);applyCfg(c.solCfg);
+  pushLog({c:'dim',t:'# applying the solution: everything stopped first, sshd_config back to the challenge\'s settings'});
+  c.solSteps.forEach(([h,cmd])=>runOn(h,cmd));
+  const lastS=state.sessions[state.sessions.length-1];
+  state.term=c.solSteps[c.solSteps.length-1][0];renderPrompt();renderLog();renderAll();
+  const t=c.tests.find(x=>!x.cfg);if(t){setSender(t.from);setTarget(`${t.addr}:${t.port}`);}else pickDefaultTarget(lastS);
+});
+$('#ch-results').addEventListener('click',e=>{const li=e.target.closest('li');if(li)replayCheck(+li.dataset.k);});
+$('#ch-results').addEventListener('keydown',e=>{if(e.key==='Enter'){const li=e.target.closest('li');if(li)replayCheck(+li.dataset.k);}});
+document.addEventListener('keydown',e=>{
+  if(state.mode!=='sandbox'||e.key!=='Delete'||!state.sel) return;
+  if(e.target.closest&&e.target.closest('input,textarea,select,[data-node]')) return;
+  deleteSel();
+});
+
+state.sandbox=loadSandbox();
+renderChList();
+setMode('sandbox');
+})();
+</script>
+</body>
+</html>

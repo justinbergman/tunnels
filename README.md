@@ -36,6 +36,15 @@ ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000
   The diagram draws the inner session inside the outer one, and the step-through shows where each layer of encryption is added and removed. Closing a session also closes every session that ran through it.
 - Fifteen Challenges on three fixed layouts: Classic (the original nine), Two jump hosts (three more), and Deep lab (three chaining challenges).
 
+## Final lab
+
+`final/index.html` is the last page of the lab, live at `https://justinbergman.github.io/tunnels/final/`. It combines the advanced lab's editable network and SSH sessions with the redirection lab's non-SSH tools. The other pages are unchanged.
+
+- Click any host to open its terminal. Linux hosts run `ssh`, `socat`, `ncat` and `nc` (with or without a named pipe); Windows hosts run `ssh` and `netsh interface portproxy`. Each host's OS is set in the sandbox inspector.
+- Everything chains: a connection that reaches an SSH listener goes through the tunnel, and one that reaches a redirector is relayed on, so tunnels and redirectors can feed each other in any order. An SSH session's own connection can also run through redirectors and earlier tunnels.
+- SSH sessions and redirectors share one job number. `jobs` and `kill %N` work on Linux hosts, and the Running card lists everything with Close/Stop buttons and Stop all. Stopping a redirector or a session also closes every SSH session that ran through it.
+- Six Challenges on a mixed network with a Windows jump host and a DMZ. Maps exported from the advanced lab can be imported.
+
 ## Hosting with GitHub Pages
 
 The whole app is `index.html`; there is no build step.
