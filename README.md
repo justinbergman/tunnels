@@ -25,8 +25,8 @@ Every page has a **Lab** dropdown at the top for switching between them:
 Command format used throughout:
 
 ```
-ssh alex@203.0.113.10 -L 8080:10.0.0.20:80
-ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000
+ssh user@203.0.113.10 -L 8080:10.0.0.20:80
+ssh user@203.0.113.10 -R 8000:127.0.0.1:3000
 ```
 
 ## Advanced lab
@@ -40,8 +40,8 @@ ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000
 - Several SSH sessions can be open at once. Each `ssh` keeps running in the background; `jobs` lists them and `kill %N` closes one. A later session can run through an earlier tunnel, so tunnels can be chained, for example:
 
   ```
-  ssh alex@203.0.113.10 -L 2222:10.0.0.40:22
-  ssh -p 2222 alex@127.0.0.1 -L 8090:10.9.0.5:80
+  ssh user@203.0.113.10 -L 2222:10.0.0.40:22
+  ssh -p 2222 user@127.0.0.1 -L 8090:10.9.0.5:80
   ```
 
   The diagram draws the inner session inside the outer one, and the step-through shows where each layer of encryption is added and removed. Closing a session also closes every session that ran through it.

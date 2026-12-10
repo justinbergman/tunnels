@@ -425,12 +425,12 @@ dialog::backdrop{background:rgba(10,16,22,.45)}
         <div class="syn">
           <span class="syn-tag L">ssh -L local forward</span>
           <pre>ssh user@ssh_server -L [bind_address:]listen_port:dest_ip:dest_port</pre>
-          <pre class="ex">ssh alex@203.0.113.10 -L 8080:10.0.0.50:8080</pre>
+          <pre class="ex">ssh user@203.0.113.10 -L 8080:10.0.0.50:8080</pre>
         </div>
         <div class="syn">
           <span class="syn-tag R">ssh -R remote forward</span>
           <pre>ssh user@ssh_server -R [bind_address:]listen_port:dest_ip:dest_port</pre>
-          <pre class="ex">ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000</pre>
+          <pre class="ex">ssh user@203.0.113.10 -R 8000:127.0.0.1:3000</pre>
         </div>
         <div class="syn">
           <span class="syn-tag relay">socat · Linux</span>
@@ -598,7 +598,7 @@ const redById=id=>state.reds.find(r=>r.id===id);
 const liveSessions=()=>state.sessions.filter(s=>s.conn);
 const liveTunnels=()=>liveSessions().flatMap(s=>s.tunnels.filter(t=>t.ok));
 const fifosOf=host=>state.fifos[host]||(state.fifos[host]=new Set());
-const userOf=host=>host==='op-station'?'alex':isWin(host)?'Administrator':'ops';
+const userOf=host=>host==='op-station'?'user':isWin(host)?'Administrator':'ops';
 const TOOLNAME={socat:'socat',ncat:'ncat',ncpipe:'nc',netsh:'netsh portproxy'};
 const toolName=t=>TOOLNAME[t]||t;
 const TOOLOS={socat:'linux',ncat:'linux',ncpipe:'linux',netsh:'windows'};
@@ -1988,14 +1988,14 @@ $('#import-btn').addEventListener('click',()=>openIO('import'));
 
 /* ---------- examples (written for the Final layout) ---------- */
 const EXAMPLES=[
-  ['op-station','ssh -L: appsrv web UI on 127.0.0.1:8080','ssh alex@203.0.113.10 -L 8080:10.0.0.50:8080'],
-  ['op-station','ssh -R: dev app on bastion 127.0.0.1:8000','ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000'],
+  ['op-station','ssh -L: appsrv web UI on 127.0.0.1:8080','ssh user@203.0.113.10 -L 8080:10.0.0.50:8080'],
+  ['op-station','ssh -R: dev app on bastion 127.0.0.1:8000','ssh user@203.0.113.10 -R 8000:127.0.0.1:3000'],
   ['bastion','socat: web UI on 203.0.113.10:8080','socat TCP-LISTEN:8080 TCP:10.0.0.50:8080'],
   ['bastion','socat: loopback only (can the op-station use it?)','socat TCP-LISTEN:8081,bind=127.0.0.1 TCP:10.0.0.50:8080'],
   ['bastion','ncat: postgres on 203.0.113.10:5432','ncat -l 5432 --sh-exec "ncat 10.0.0.50 5432"'],
   ['bastion','nc + named pipe: two-way relay','mkfifo /tmp/relay; nc -l 15432 < /tmp/relay | nc 10.0.0.50 5432 > /tmp/relay'],
   ['bastion','nc pipe without a fifo: forward only (the trap)','nc -l 15433 | nc 10.0.0.50 5432'],
-  ['op-station','chain: ssh -L into a socat on the bastion','ssh alex@203.0.113.10 -L 15432:127.0.0.1:15432'],
+  ['op-station','chain: ssh -L into a socat on the bastion','ssh user@203.0.113.10 -L 15432:127.0.0.1:15432'],
   ['winrelay','netsh: DMZ app on 10.0.0.2:3000','netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50'],
   ['bastion','chain: socat into winrelay\'s portproxy','socat TCP-LISTEN:3000 TCP:10.0.0.2:3000'],
   ['winrelay','netsh: list the rules','netsh interface portproxy show all'],
@@ -2020,8 +2020,8 @@ const CH=[
    goal:'From the op-station, <code>http://127.0.0.1:3001</code> should open the internal app on dmzsrv (172.16.0.50:3000). The bastion can\'t reach the DMZ. Only winrelay can, and it has no SSH server.',
    tests:[{from:'op-station',addr:'127.0.0.1',port:3001,e:{host:'dmzsrv',port:3000}}],
    hint:'Give winrelay a portproxy into the DMZ first. Then point an ssh -L through the bastion at winrelay\'s corp address (10.0.0.2).',
-   sol:'On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50</code><br>On the <code>op-station</code>: <code>ssh alex@203.0.113.10 -L 3001:10.0.0.2:3000</code><br>The packet is encrypted only between the op-station and the bastion. The bastion → winrelay → dmzsrv hops are plain TCP.',
-   solSteps:[['winrelay','netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50'],['op-station','ssh alex@203.0.113.10 -L 3001:10.0.0.2:3000']]},
+   sol:'On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50</code><br>On the <code>op-station</code>: <code>ssh user@203.0.113.10 -L 3001:10.0.0.2:3000</code><br>The packet is encrypted only between the op-station and the bastion. The bastion → winrelay → dmzsrv hops are plain TCP.',
+   solSteps:[['winrelay','netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50'],['op-station','ssh user@203.0.113.10 -L 3001:10.0.0.2:3000']]},
   {t:'relay',title:'Shell beats policy',
    goal:'The bastion\'s admin set <code>AllowTcpForwarding no</code>, so ssh -L and -R are refused. You still have a shell on the bastion. Make the web UI on appsrv (10.0.0.50:8080) open at <code>http://127.0.0.1:8080</code> on the op-station. Leave sshd_config as it is.',
    cfg:{bastion:{atf:'no'}},
@@ -2031,23 +2031,23 @@ const CH=[
    solSteps:[['bastion','socat TCP-LISTEN:8080 TCP:10.0.0.50:8080'],['op-station','socat TCP-LISTEN:8080,bind=127.0.0.1 TCP:203.0.113.10:8080']]},
   {t:'nc',title:'Fix the stall',
    goal:'The op-station\'s <code>127.0.0.1:5432</code> forwards through SSH into an nc relay on the bastion (port 15432), which forwards to postgres on appsrv. Connections hang. Fix the relay on the bastion so postgres answers.',
-   preset:[['bastion','nc -l 15432 | nc 10.0.0.50 5432'],['op-station','ssh alex@203.0.113.10 -L 5432:127.0.0.1:15432']],
+   preset:[['bastion','nc -l 15432 | nc 10.0.0.50 5432'],['op-station','ssh user@203.0.113.10 -L 5432:127.0.0.1:15432']],
    tests:[{from:'op-station',addr:'127.0.0.1',port:5432,e:{host:'appsrv',port:5432}}],
    hint:'A shell pipe carries data one way. Stop the relay (kill %1 on the bastion), then rebuild it with a named pipe for the replies, or use socat.',
    sol:'On <code>bastion</code>: <code>kill %1</code>, then <code>mkfifo /tmp/relay</code> and <code>nc -l 15432 &lt; /tmp/relay | nc 10.0.0.50 5432 &gt; /tmp/relay</code>. <code>socat TCP-LISTEN:15432 TCP:10.0.0.50:5432</code> also works. The SSH session doesn\'t need to change.',
-   solSteps:[['op-station','ssh alex@203.0.113.10 -L 5432:127.0.0.1:15432'],['bastion','mkfifo /tmp/relay'],['bastion','nc -l 15432 < /tmp/relay | nc 10.0.0.50 5432 > /tmp/relay']]},
+   solSteps:[['op-station','ssh user@203.0.113.10 -L 5432:127.0.0.1:15432'],['bastion','mkfifo /tmp/relay'],['bastion','nc -l 15432 < /tmp/relay | nc 10.0.0.50 5432 > /tmp/relay']]},
   {t:'C',title:'SSH through a portproxy',
    goal:'dmzsrv\'s metrics service listens only on its own <code>127.0.0.1:9100</code>. Reach it at <code>127.0.0.1:9100</code> on the op-station. dmzsrv runs sshd, but only winrelay can reach it, and only the bastion can reach winrelay.',
    tests:[{from:'op-station',addr:'127.0.0.1',port:9100,e:{host:'dmzsrv',port:9100}}],
    hint:'A loopback-only service needs an SSH session that ends on dmzsrv itself. Build a path to dmzsrv:22 first (a portproxy on winrelay, then a -L through the bastion), then run a second ssh through it.',
-   sol:'On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenport=2222 connectport=22 connectaddress=172.16.0.50</code><br>On the <code>op-station</code>: <code>ssh alex@203.0.113.10 -L 2222:10.0.0.2:2222</code><br>Then: <code>ssh -p 2222 root@127.0.0.1 -L 9100:127.0.0.1:9100</code><br>The second session\'s SSH traffic travels inside the first, then through the portproxy.',
-   solSteps:[['winrelay','netsh interface portproxy add v4tov4 listenport=2222 connectport=22 connectaddress=172.16.0.50'],['op-station','ssh alex@203.0.113.10 -L 2222:10.0.0.2:2222'],['op-station','ssh -p 2222 root@127.0.0.1 -L 9100:127.0.0.1:9100']]},
+   sol:'On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenport=2222 connectport=22 connectaddress=172.16.0.50</code><br>On the <code>op-station</code>: <code>ssh user@203.0.113.10 -L 2222:10.0.0.2:2222</code><br>Then: <code>ssh -p 2222 root@127.0.0.1 -L 9100:127.0.0.1:9100</code><br>The second session\'s SSH traffic travels inside the first, then through the portproxy.',
+   solSteps:[['winrelay','netsh interface portproxy add v4tov4 listenport=2222 connectport=22 connectaddress=172.16.0.50'],['op-station','ssh user@203.0.113.10 -L 2222:10.0.0.2:2222'],['op-station','ssh -p 2222 root@127.0.0.1 -L 9100:127.0.0.1:9100']]},
   {t:'R',title:'Call home from the DMZ',
    goal:'dmzsrv must reach your op-station\'s dev app (127.0.0.1:3000) at <code>172.16.0.1:8000</code> on winrelay. Nothing can connect in to the op-station, and the bastion\'s <code>GatewayPorts</code> must stay <code>no</code>.',
    tests:[{from:'dmzsrv',addr:'172.16.0.1',port:8000,e:{host:'op-station',port:3000}},{cfg:['bastion','gp','no'],label:'bastion GatewayPorts stays no'}],
    hint:'An ssh -R gets the dev app onto the bastion, but only on its 127.0.0.1. Relay that onto the bastion\'s corp address with socat, then have winrelay forward the DMZ side to it.',
-   sol:'On the <code>op-station</code>: <code>ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000</code><br>On <code>bastion</code>: <code>socat TCP-LISTEN:8001,bind=10.0.0.1 TCP:127.0.0.1:8000</code><br>On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenaddress=172.16.0.1 listenport=8000 connectaddress=10.0.0.1 connectport=8001</code>',
-   solSteps:[['op-station','ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000'],['bastion','socat TCP-LISTEN:8001,bind=10.0.0.1 TCP:127.0.0.1:8000'],['winrelay','netsh interface portproxy add v4tov4 listenaddress=172.16.0.1 listenport=8000 connectaddress=10.0.0.1 connectport=8001']]},
+   sol:'On the <code>op-station</code>: <code>ssh user@203.0.113.10 -R 8000:127.0.0.1:3000</code><br>On <code>bastion</code>: <code>socat TCP-LISTEN:8001,bind=10.0.0.1 TCP:127.0.0.1:8000</code><br>On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenaddress=172.16.0.1 listenport=8000 connectaddress=10.0.0.1 connectport=8001</code>',
+   solSteps:[['op-station','ssh user@203.0.113.10 -R 8000:127.0.0.1:3000'],['bastion','socat TCP-LISTEN:8001,bind=10.0.0.1 TCP:127.0.0.1:8000'],['winrelay','netsh interface portproxy add v4tov4 listenaddress=172.16.0.1 listenport=8000 connectaddress=10.0.0.1 connectport=8001']]},
   {t:'P',title:'Pivot from the pivot',
    goal:'appsrv needs dmzsrv\'s metrics (127.0.0.1:9100 on dmzsrv) at <code>10.0.0.2:9100</code> on winrelay. A portproxy alone can\'t reach a loopback-only service. Run the SSH client on winrelay itself.',
    tests:[{from:'appsrv',addr:'10.0.0.2',port:9100,e:{host:'dmzsrv',port:9100}}],

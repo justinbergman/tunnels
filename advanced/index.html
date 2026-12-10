@@ -286,7 +286,7 @@ dialog::backdrop{background:rgba(10,16,22,.45)}
     <div class="term-bar"><span>op-station — bash</span><button type="button" id="clear-log">clear</button></div>
     <div class="term-log" id="log" aria-live="polite"></div>
     <form class="term-line" id="cmd-form">
-      <label class="prompt" for="cmd">alex@op-station:~$</label>
+      <label class="prompt" for="cmd">user@op-station:~$</label>
       <input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false">
       <button class="run" type="submit">Run</button>
     </form>
@@ -400,12 +400,12 @@ dialog::backdrop{background:rgba(10,16,22,.45)}
         <div class="syn">
           <span class="syn-tag L">-L local forward</span>
           <pre>ssh user@ssh_server -L [bind_address:]listen_port:dest_ip:dest_port</pre>
-          <pre class="ex">ssh alex@203.0.113.10 -L 2222:10.0.0.20:22</pre>
+          <pre class="ex">ssh user@203.0.113.10 -L 2222:10.0.0.20:22</pre>
         </div>
         <div class="syn">
           <span class="syn-tag R">-R remote forward</span>
           <pre>ssh user@ssh_server -R [bind_address:]listen_port:dest_ip:dest_port</pre>
-          <pre class="ex">ssh alex@203.0.113.10 -R 9000:127.0.0.1:5000</pre>
+          <pre class="ex">ssh user@203.0.113.10 -R 9000:127.0.0.1:5000</pre>
         </div>
       </div>
     </section>
@@ -630,7 +630,7 @@ function segsFrom(tr,id){
 const revSegs=segs=>segs.slice().reverse().map(h=>({...h,a:h.b,b:h.a}));
 
 function simulate(cmd,id){
-  const p=parse(cmd),log=[],S={id,cmd,p,conn:false,tunnels:[],log,user:p.user||'alex',chan:2,segs:[],via:[],depth:0};
+  const p=parse(cmd),log=[],S={id,cmd,p,conn:false,tunnels:[],log,user:p.user||'user',chan:2,segs:[],via:[],depth:0};
   log.push({c:'cmd',t:cmd});
   if(p.fatal){p.errors.forEach(e=>log.push({c:'err',t:e}));S.why=p.errors[0]||'';return S;}
   p.warns.forEach(w=>log.push({c:'dim',t:w}));
@@ -1069,7 +1069,7 @@ let logLines=[];
 function pushLog(l){logLines.push(l);if(logLines.length>80)logLines=logLines.slice(-80);}
 function renderLog(){
   const box=$('#log');
-  box.innerHTML=logLines.map(l=>l.c==='cmd'?`<div class="cmd"><b>alex@op-station:~$</b> ${esc(l.t)}</div>`:`<div class="${l.c}">${esc(l.t)}</div>`).join('');
+  box.innerHTML=logLines.map(l=>l.c==='cmd'?`<div class="cmd"><b>user@op-station:~$</b> ${esc(l.t)}</div>`:`<div class="${l.c}">${esc(l.t)}</div>`).join('');
   box.scrollTop=box.scrollHeight;
 }
 
@@ -1514,15 +1514,15 @@ $('#export-btn').addEventListener('click',()=>openIO('export'));
 $('#import-btn').addEventListener('click',()=>openIO('import'));
 
 const EXAMPLES=[
-  ['-L: intranet wiki on op-station:8080','ssh alex@203.0.113.10 -L 8080:10.0.0.20:80'],
-  ['-L: bastion\'s own admin panel','ssh alex@203.0.113.10 -L 9090:127.0.0.1:9090'],
-  ['-L: shared with the coworker','ssh alex@203.0.113.10 -L 0.0.0.0:5432:10.0.0.20:5432'],
-  ['-R: dev app on bastion:8000','ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000'],
-  ['-R: 0.0.0.0 overridden (GatewayPorts no)','ssh alex@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000',{gp:'no',atf:'yes'}],
-  ['-R: 0.0.0.0 honoured (GatewayPorts clientspecified)','ssh alex@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000',{gp:'clientspecified',atf:'yes'}],
-  ['-L and -R together','ssh alex@203.0.113.10 -L 8080:10.0.0.20:80 -R 8000:127.0.0.1:3000'],
-  ['Mistake: -R to the intranet','ssh alex@203.0.113.10 -R 5432:10.0.0.20:5432'],
-  ['Mistake: -L back to the op-station','ssh alex@203.0.113.10 -L 8080:192.168.1.20:3000']
+  ['-L: intranet wiki on op-station:8080','ssh user@203.0.113.10 -L 8080:10.0.0.20:80'],
+  ['-L: bastion\'s own admin panel','ssh user@203.0.113.10 -L 9090:127.0.0.1:9090'],
+  ['-L: shared with the coworker','ssh user@203.0.113.10 -L 0.0.0.0:5432:10.0.0.20:5432'],
+  ['-R: dev app on bastion:8000','ssh user@203.0.113.10 -R 8000:127.0.0.1:3000'],
+  ['-R: 0.0.0.0 overridden (GatewayPorts no)','ssh user@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000',{gp:'no',atf:'yes'}],
+  ['-R: 0.0.0.0 honoured (GatewayPorts clientspecified)','ssh user@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000',{gp:'clientspecified',atf:'yes'}],
+  ['-L and -R together','ssh user@203.0.113.10 -L 8080:10.0.0.20:80 -R 8000:127.0.0.1:3000'],
+  ['Mistake: -R to the intranet','ssh user@203.0.113.10 -R 5432:10.0.0.20:5432'],
+  ['Mistake: -L back to the op-station','ssh user@203.0.113.10 -L 8080:192.168.1.20:3000']
 ];
 
 /* ---------- challenges ---------- */
@@ -1531,69 +1531,69 @@ const CH=[
   {layout:'classic',t:'L',title:'Wiki on localhost',goal:'From the op-station, <code>http://127.0.0.1:8080</code> should open the wiki on the intranet server (10.0.0.20:80).',
    tests:[{from:'op-station',host:'op-station',port:8080,e:{host:'intranet',port:80}}],
    hint:'The listener belongs on the op-station. Only the bastion can reach the intranet.',
-   sol:'<code>ssh alex@203.0.113.10 -L 8080:10.0.0.20:80</code>',solCmd:'ssh alex@203.0.113.10 -L 8080:10.0.0.20:80'},
+   sol:'<code>ssh user@203.0.113.10 -L 8080:10.0.0.20:80</code>',solCmd:'ssh user@203.0.113.10 -L 8080:10.0.0.20:80'},
   {layout:'classic',t:'L',title:'Bastion admin panel',goal:'The bastion\'s admin panel listens only on the bastion\'s own 127.0.0.1:9090. Reach it from op-station port 9090.',
    tests:[{from:'op-station',host:'op-station',port:9090,e:{host:'bastion',port:9090}}],
    hint:'With -L, the SSH server looks up the destination host. So 127.0.0.1 means the bastion.',
-   sol:'<code>ssh alex@203.0.113.10 -L 9090:127.0.0.1:9090</code>',solCmd:'ssh alex@203.0.113.10 -L 9090:127.0.0.1:9090'},
+   sol:'<code>ssh user@203.0.113.10 -L 9090:127.0.0.1:9090</code>',solCmd:'ssh user@203.0.113.10 -L 9090:127.0.0.1:9090'},
   {layout:'classic',t:'L',title:'Share with a coworker',goal:'Your coworker (192.168.1.30) needs the database. Let them connect to <code>192.168.1.20:5432</code> on your op-station.',
    tests:[{from:'coworker',host:'op-station',port:5432,e:{host:'intranet',port:5432}}],
    hint:'A -L listener binds to 127.0.0.1 by default. Give it a bind address, or add -g.',
-   sol:'<code>ssh alex@203.0.113.10 -L 0.0.0.0:5432:10.0.0.20:5432</code>. <code>-g</code> or <code>-L 192.168.1.20:5432:10.0.0.20:5432</code> also work.',solCmd:'ssh alex@203.0.113.10 -L 0.0.0.0:5432:10.0.0.20:5432'},
+   sol:'<code>ssh user@203.0.113.10 -L 0.0.0.0:5432:10.0.0.20:5432</code>. <code>-g</code> or <code>-L 192.168.1.20:5432:10.0.0.20:5432</code> also work.',solCmd:'ssh user@203.0.113.10 -L 0.0.0.0:5432:10.0.0.20:5432'},
   {layout:'classic',t:'R',title:'Webhook callback',goal:'A job on the bastion calls <code>http://127.0.0.1:8000</code>. It should reach the dev app on your op-station (127.0.0.1:3000).',
    tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'op-station',port:3000}}],
    hint:'The listener belongs on the bastion. With -R, the op-station looks up the destination host.',
-   sol:'<code>ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000</code>',solCmd:'ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000'},
+   sol:'<code>ssh user@203.0.113.10 -R 8000:127.0.0.1:3000</code>',solCmd:'ssh user@203.0.113.10 -R 8000:127.0.0.1:3000'},
   {layout:'classic',t:'R',title:'Demo for the intranet',goal:'Show your dev app to the intranet server at <code>10.0.0.1:8000</code> on the bastion. You may edit the bastion\'s sshd_config.',
    tests:[{from:'intranet',host:'bastion',port:8000,e:{host:'op-station',port:3000}}],
    hint:'sshd binds -R listeners to loopback unless GatewayPorts says otherwise.',
-   sol:'Set GatewayPorts to <code>clientspecified</code>, then run <code>ssh alex@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000</code>. GatewayPorts <code>yes</code> also works, but it exposes every -R listener.',solCmd:'ssh alex@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000',solCfg:{bastion:{gp:'clientspecified'}}},
+   sol:'Set GatewayPorts to <code>clientspecified</code>, then run <code>ssh user@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000</code>. GatewayPorts <code>yes</code> also works, but it exposes every -R listener.',solCmd:'ssh user@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000',solCfg:{bastion:{gp:'clientspecified'}}},
   {layout:'classic',t:'S',title:'Close the exposure',goal:'Other hosts can reach your dev app through bastion port 8000. Keep it working for the bastion itself and block everyone else.',
-   cfg:{bastion:{gp:'yes'}},cmd:'ssh alex@203.0.113.10 -R 127.0.0.1:8000:127.0.0.1:3000',
+   cfg:{bastion:{gp:'yes'}},cmd:'ssh user@203.0.113.10 -R 127.0.0.1:8000:127.0.0.1:3000',
    tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'op-station',port:3000}},{from:'intranet',host:'bastion',port:8000,e:'fail'},{from:'op-station',host:'bastion',port:8000,e:'fail'}],
    hint:'The command already asks for 127.0.0.1. Which side decides the bind address for a -R listener?',
-   sol:'Set GatewayPorts to <code>no</code> (or <code>clientspecified</code>). With <code>yes</code>, sshd binds every -R listener to all interfaces, whatever the client asks for.',solCmd:'ssh alex@203.0.113.10 -R 127.0.0.1:8000:127.0.0.1:3000',solCfg:{bastion:{gp:'no'}}},
+   sol:'Set GatewayPorts to <code>no</code> (or <code>clientspecified</code>). With <code>yes</code>, sshd binds every -R listener to all interfaces, whatever the client asks for.',solCmd:'ssh user@203.0.113.10 -R 127.0.0.1:8000:127.0.0.1:3000',solCfg:{bastion:{gp:'no'}}},
   {layout:'classic',t:'R',title:'Internal-only relay',goal:'The intranet server must reach your coworker\'s file share (192.168.1.30:8000) at bastion port 8001. The op-station must not be able to use that port.',
    tests:[{from:'intranet',host:'bastion',port:8001,e:{host:'coworker',port:8000}},{from:'op-station',host:'bastion',port:8001,e:'fail'}],
    hint:'Bind the bastion listener to its internal interface only. The op-station can reach the coworker. The bastion can\'t.',
-   sol:'Set GatewayPorts to <code>clientspecified</code>, then run <code>ssh alex@203.0.113.10 -R 10.0.0.1:8001:192.168.1.30:8000</code>.',solCmd:'ssh alex@203.0.113.10 -R 10.0.0.1:8001:192.168.1.30:8000',solCfg:{bastion:{gp:'clientspecified'}}},
+   sol:'Set GatewayPorts to <code>clientspecified</code>, then run <code>ssh user@203.0.113.10 -R 10.0.0.1:8001:192.168.1.30:8000</code>.',solCmd:'ssh user@203.0.113.10 -R 10.0.0.1:8001:192.168.1.30:8000',solCfg:{bastion:{gp:'clientspecified'}}},
   {layout:'classic',t:'L',title:'Port 80 at home',goal:'Open the wiki at <code>http://127.0.0.1</code> (port 80) on the op-station.',
    tests:[{from:'op-station',host:'op-station',port:80,e:{host:'intranet',port:80}}],
    hint:'Ports below 1024 are privileged on the op-station.',
-   sol:'<code>sudo ssh alex@203.0.113.10 -L 80:10.0.0.20:80</code>',solCmd:'sudo ssh alex@203.0.113.10 -L 80:10.0.0.20:80'},
+   sol:'<code>sudo ssh user@203.0.113.10 -L 80:10.0.0.20:80</code>',solCmd:'sudo ssh user@203.0.113.10 -L 80:10.0.0.20:80'},
   {layout:'classic',t:'S',title:'Policy says no',goal:'The bastion admin set AllowTcpForwarding to <code>remote</code>. Make the dev app reachable on the bastion at <code>127.0.0.1:8000</code> anyway, without changing sshd_config.',
    cfg:{bastion:{atf:'remote'}},
    tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'op-station',port:3000}}],
    hint:'"remote" still allows one direction of forwarding. Which one?',
-   sol:'<code>ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000</code>. "remote" permits -R and blocks -L channels.',solCmd:'ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000'},
+   sol:'<code>ssh user@203.0.113.10 -R 8000:127.0.0.1:3000</code>. "remote" permits -R and blocks -L channels.',solCmd:'ssh user@203.0.113.10 -R 8000:127.0.0.1:3000'},
   {layout:'twohop',t:'L',title:'Pick the right door',goal:'From the op-station, <code>http://127.0.0.1:8081</code> should open the CI dashboard on the build server (172.16.0.5:8080).',
    tests:[{from:'op-station',host:'op-station',port:8081,e:{host:'ci',port:8080}}],
    hint:'Two hosts run sshd. Follow the lines: which one is on the build network?',
-   sol:'<code>ssh alex@203.0.113.20 -L 8081:172.16.0.5:8080</code>. The bastion can\'t reach 172.16.0.0/24.',solCmd:'ssh alex@203.0.113.20 -L 8081:172.16.0.5:8080'},
+   sol:'<code>ssh user@203.0.113.20 -L 8081:172.16.0.5:8080</code>. The bastion can\'t reach 172.16.0.0/24.',solCmd:'ssh user@203.0.113.20 -L 8081:172.16.0.5:8080'},
   {layout:'twohop',t:'L',title:'Database, other door',goal:'Reach the corp database (10.0.0.30:5432) at <code>127.0.0.1:15432</code> on the op-station.',
    tests:[{from:'op-station',host:'op-station',port:15432,e:{host:'db',port:5432}}],
    hint:'gitbox can\'t see the corp network. Which server can?',
-   sol:'<code>ssh alex@203.0.113.10 -L 15432:10.0.0.30:5432</code>',solCmd:'ssh alex@203.0.113.10 -L 15432:10.0.0.30:5432'},
+   sol:'<code>ssh user@203.0.113.10 -L 15432:10.0.0.30:5432</code>',solCmd:'ssh user@203.0.113.10 -L 15432:10.0.0.30:5432'},
   {layout:'twohop',t:'R',title:'CI calls home',goal:'The CI server must reach your dev app at <code>172.16.0.1:9000</code> on gitbox. Nobody on the Internet side may use gitbox port 9000. You may edit gitbox\'s sshd_config.',
    tests:[{from:'ci',host:'gitbox',port:9000,e:{host:'op-station',port:3000}},{from:'op-station',host:'gitbox',port:9000,e:'fail'}],
    hint:'Bind the -R listener to gitbox\'s build-network address only. sshd has to allow a client-chosen bind address.',
-   sol:'Set gitbox\'s GatewayPorts to <code>clientspecified</code>, then run <code>ssh alex@203.0.113.20 -R 172.16.0.1:9000:127.0.0.1:3000</code>.',solCmd:'ssh alex@203.0.113.20 -R 172.16.0.1:9000:127.0.0.1:3000',solCfg:{gitbox:{gp:'clientspecified'}}},
+   sol:'Set gitbox\'s GatewayPorts to <code>clientspecified</code>, then run <code>ssh user@203.0.113.20 -R 172.16.0.1:9000:127.0.0.1:3000</code>.',solCmd:'ssh user@203.0.113.20 -R 172.16.0.1:9000:127.0.0.1:3000',solCfg:{gitbox:{gp:'clientspecified'}}},
   {layout:'chain',t:'C',title:'Two hops deep',goal:'From the op-station, <code>http://127.0.0.1:8090</code> should open the lab app (10.9.0.5:80). Only the lab gateway can reach the lab network, and only the bastion can reach the lab gateway.',
    tests:[{from:'op-station',host:'op-station',port:8090,e:{host:'labapp',port:80}}],
    hint:'One ssh can\'t do it. First forward a op-station port to the lab gateway\'s SSH port (10.0.0.40:22) through the bastion. Then run a second ssh to that op-station port.',
-   sol:'Run <code>ssh alex@203.0.113.10 -L 2222:10.0.0.40:22</code>, then <code>ssh -p 2222 alex@127.0.0.1 -L 8090:10.9.0.5:80</code>. The second session\'s SSH traffic travels inside the first.',
-   solCmd:['ssh alex@203.0.113.10 -L 2222:10.0.0.40:22','ssh -p 2222 alex@127.0.0.1 -L 8090:10.9.0.5:80']},
+   sol:'Run <code>ssh user@203.0.113.10 -L 2222:10.0.0.40:22</code>, then <code>ssh -p 2222 user@127.0.0.1 -L 8090:10.9.0.5:80</code>. The second session\'s SSH traffic travels inside the first.',
+   solCmd:['ssh user@203.0.113.10 -L 2222:10.0.0.40:22','ssh -p 2222 user@127.0.0.1 -L 8090:10.9.0.5:80']},
   {layout:'chain',t:'C',title:'Call back through two hops',goal:'The lab app server (10.9.0.5) must reach your dev app at <code>http://10.9.0.1:9000</code> on the lab gateway. You may edit the lab gateway\'s sshd_config.',
    tests:[{from:'labapp',host:'labgw',port:9000,e:{host:'op-station',port:3000}}],
    hint:'Reach the lab gateway\'s sshd through a first tunnel, then open the -R from a second session. Which server\'s GatewayPorts decides where that listener binds?',
-   sol:'Set labgw\'s GatewayPorts to <code>clientspecified</code>. Run <code>ssh alex@203.0.113.10 -L 2222:10.0.0.40:22</code>, then <code>ssh -p 2222 alex@127.0.0.1 -R 10.9.0.1:9000:127.0.0.1:3000</code>.',
-   solCmd:['ssh alex@203.0.113.10 -L 2222:10.0.0.40:22','ssh -p 2222 alex@127.0.0.1 -R 10.9.0.1:9000:127.0.0.1:3000'],solCfg:{labgw:{gp:'clientspecified'}}},
+   sol:'Set labgw\'s GatewayPorts to <code>clientspecified</code>. Run <code>ssh user@203.0.113.10 -L 2222:10.0.0.40:22</code>, then <code>ssh -p 2222 user@127.0.0.1 -R 10.9.0.1:9000:127.0.0.1:3000</code>.',
+   solCmd:['ssh user@203.0.113.10 -L 2222:10.0.0.40:22','ssh -p 2222 user@127.0.0.1 -R 10.9.0.1:9000:127.0.0.1:3000'],solCfg:{labgw:{gp:'clientspecified'}}},
   {layout:'chain',t:'C',title:'Pull the rug',goal:'Two sessions are open, and session #2 runs through session #1. Keep the lab app reachable at <code>127.0.0.1:8090</code> while closing as many sessions as you can.',
-   cmd:['ssh alex@203.0.113.10 -L 2222:10.0.0.40:22 -L 5432:10.0.0.30:5432','ssh -p 2222 alex@127.0.0.1 -L 8090:10.9.0.5:80'],
+   cmd:['ssh user@203.0.113.10 -L 2222:10.0.0.40:22 -L 5432:10.0.0.30:5432','ssh -p 2222 user@127.0.0.1 -L 8090:10.9.0.5:80'],
    tests:[{from:'op-station',host:'op-station',port:8090,e:{host:'labapp',port:80}},{from:'op-station',host:'op-station',port:5432,e:'fail'}],
    hint:'Try kill %1 and watch what happens to #2. Can you get the 8090 forward back without the database forward?',
-   sol:'Closing #1 also ends #2, because #2\'s SSH connection ran through it. Close both, then run <code>ssh alex@203.0.113.10 -L 2222:10.0.0.40:22</code> and <code>ssh -p 2222 alex@127.0.0.1 -L 8090:10.9.0.5:80</code>.',
-   solCmd:['ssh alex@203.0.113.10 -L 2222:10.0.0.40:22','ssh -p 2222 alex@127.0.0.1 -L 8090:10.9.0.5:80']}
+   sol:'Closing #1 also ends #2, because #2\'s SSH connection ran through it. Close both, then run <code>ssh user@203.0.113.10 -L 2222:10.0.0.40:22</code> and <code>ssh -p 2222 user@127.0.0.1 -L 8090:10.9.0.5:80</code>.',
+   solCmd:['ssh user@203.0.113.10 -L 2222:10.0.0.40:22','ssh -p 2222 user@127.0.0.1 -L 8090:10.9.0.5:80']}
 ];
 const cmdList=c=>c?(Array.isArray(c)?c:[c]):[];
 let solved=new Set();
