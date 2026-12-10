@@ -17,7 +17,7 @@ Every page has a **Lab** dropdown at the top for switching between them:
 
 ## What it covers
 
-- A four-host network in a line: `coworker — laptop — bastion — intranet`. Each host can reach only its neighbours.
+- A four-host network in a line: `coworker — op-station — bastion — intranet`. Each host can reach only its neighbours.
 - `-L` and `-R` forwards, including bind addresses (`127.0.0.1`, `0.0.0.0`, a specific interface), `-g`, `sudo` for ports below 1024, and `-o ExitOnForwardFailure=yes`.
 - The bastion's `sshd_config` settings `GatewayPorts` and `AllowTcpForwarding`, and how they change what students' commands actually do.
 - A Sandbox with ready-made examples, and nine Challenges with hints and solutions.
@@ -34,7 +34,7 @@ ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000
 `advanced/index.html` is a separate page for more advanced students, live at `https://justinbergman.github.io/tunnels/advanced/`. The basic simulator in `index.html` is unchanged.
 
 - The network is an editable canvas: drag hosts and networks, add new ones, and set each host's interfaces, IP addresses, services, and SSH server.
-- The laptop is the fixed student station, and the terminal always runs on it. Any other host can run `sshd` with its own `GatewayPorts` and `AllowTcpForwarding`.
+- The op-station is the fixed student station, and the terminal always runs on it. Any other host can run `sshd` with its own `GatewayPorts` and `AllowTcpForwarding`.
 - Hosts reach each other only when they share a network. An interface with no IP is outbound only (NAT).
 - Sandbox maps can be exported and imported as JSON.
 - Several SSH sessions can be open at once. Each `ssh` keeps running in the background; `jobs` lists them and `kill %N` closes one. A later session can run through an earlier tunnel, so tunnels can be chained, for example:

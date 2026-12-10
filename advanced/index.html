@@ -225,7 +225,6 @@ dialog::backdrop{background:rgba(10,16,22,.45)}
 .host.me rect{stroke:var(--tunnel);stroke-width:2}
 .node.sel rect,.node:focus-visible rect{stroke:var(--L);stroke-width:2.5}
 .host .nm{font:600 15px var(--f-display);fill:var(--ink)}
-.host .rl{font:500 10.5px var(--f-mono);fill:var(--muted)}
 .host .ip{font:500 11px var(--f-mono);fill:var(--ink)} .host .ip.sm{font-size:10px}
 .host .sv{font:10px var(--f-mono);fill:var(--muted)}
 .tube-o{stroke:var(--tunnel);stroke-opacity:.16;stroke-width:24;fill:none;stroke-linejoin:round}
@@ -283,11 +282,11 @@ dialog::backdrop{background:rgba(10,16,22,.45)}
     </div>
   </header>
 
-  <section class="term" aria-label="Terminal on laptop">
-    <div class="term-bar"><span>laptop — bash</span><button type="button" id="clear-log">clear</button></div>
+  <section class="term" aria-label="Terminal on op-station">
+    <div class="term-bar"><span>op-station — bash</span><button type="button" id="clear-log">clear</button></div>
     <div class="term-log" id="log" aria-live="polite"></div>
     <form class="term-line" id="cmd-form">
-      <label class="prompt" for="cmd">alex@laptop:~$</label>
+      <label class="prompt" for="cmd">alex@op-station:~$</label>
       <input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false">
       <button class="run" type="submit">Run</button>
     </form>
@@ -449,10 +448,10 @@ const LAYOUTS={
       {id:'uplink',name:'Uplink',cidr:'203.0.113.0/24',x:500,y:70},
       {id:'corp',name:'Corp internal',cidr:'10.0.0.0/24',x:795,y:70}],
     hosts:[
-      {id:'coworker',name:'coworker',role:'LAN',x:95,y:230,ifaces:[{net:'home',ip:'192.168.1.30'}],services:[{port:8000,name:'file share',bind:'all'}],sshd:null},
-      {id:'laptop',name:'laptop',role:'student',x:315,y:230,ifaces:[{net:'home',ip:'192.168.1.20'},{net:'uplink',ip:''}],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null},
-      {id:'bastion',name:'bastion',role:'jump host',x:685,y:230,ifaces:[{net:'uplink',ip:'203.0.113.10'},{net:'corp',ip:'10.0.0.1'}],services:[{port:9090,name:'admin',bind:'lo'}],sshd:{port:22,gp:'no',atf:'yes'}},
-      {id:'intranet',name:'intranet',role:'server',x:905,y:230,ifaces:[{net:'corp',ip:'10.0.0.20'}],services:[{port:80,name:'wiki',bind:'all'},{port:5432,name:'postgres',bind:'all'}],sshd:null}]}},
+      {id:'coworker',name:'coworker',x:95,y:230,ifaces:[{net:'home',ip:'192.168.1.30'}],services:[{port:8000,name:'file share',bind:'all'}],sshd:null},
+      {id:'op-station',name:'op-station',x:315,y:230,ifaces:[{net:'home',ip:'192.168.1.20'},{net:'uplink',ip:''}],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null},
+      {id:'bastion',name:'bastion',x:685,y:230,ifaces:[{net:'uplink',ip:'203.0.113.10'},{net:'corp',ip:'10.0.0.1'}],services:[{port:9090,name:'admin',bind:'lo'}],sshd:{port:22,gp:'no',atf:'yes'}},
+      {id:'intranet',name:'intranet',x:905,y:230,ifaces:[{net:'corp',ip:'10.0.0.20'}],services:[{port:80,name:'wiki',bind:'all'},{port:5432,name:'postgres',bind:'all'}],sshd:null}]}},
   twohop:{name:'Two jump hosts',topo:{
     networks:[
       {id:'home',name:'Home LAN',cidr:'192.168.1.0/24',x:120,y:70},
@@ -460,11 +459,11 @@ const LAYOUTS={
       {id:'corp',name:'Corp internal',cidr:'10.0.0.0/24',x:880,y:70},
       {id:'build',name:'Build network',cidr:'172.16.0.0/24',x:500,y:440}],
     hosts:[
-      {id:'laptop',name:'laptop',role:'student',x:250,y:230,ifaces:[{net:'home',ip:'192.168.1.20'},{net:'inet',ip:''}],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null},
-      {id:'gitbox',name:'gitbox',role:'git server',x:500,y:270,ifaces:[{net:'inet',ip:'203.0.113.20'},{net:'build',ip:'172.16.0.1'}],services:[{port:8443,name:'git web',bind:'lo'}],sshd:{port:22,gp:'no',atf:'yes'}},
-      {id:'bastion',name:'bastion',role:'jump host',x:760,y:230,ifaces:[{net:'inet',ip:'203.0.113.10'},{net:'corp',ip:'10.0.0.1'}],services:[],sshd:{port:22,gp:'no',atf:'yes'}},
-      {id:'db',name:'db',role:'server',x:1000,y:230,ifaces:[{net:'corp',ip:'10.0.0.30'}],services:[{port:5432,name:'postgres',bind:'all'}],sshd:null},
-      {id:'ci',name:'ci',role:'build server',x:760,y:440,ifaces:[{net:'build',ip:'172.16.0.5'}],services:[{port:8080,name:'CI dashboard',bind:'all'}],sshd:null}]}},
+      {id:'op-station',name:'op-station',x:250,y:230,ifaces:[{net:'home',ip:'192.168.1.20'},{net:'inet',ip:''}],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null},
+      {id:'gitbox',name:'gitbox',x:500,y:270,ifaces:[{net:'inet',ip:'203.0.113.20'},{net:'build',ip:'172.16.0.1'}],services:[{port:8443,name:'git web',bind:'lo'}],sshd:{port:22,gp:'no',atf:'yes'}},
+      {id:'bastion',name:'bastion',x:760,y:230,ifaces:[{net:'inet',ip:'203.0.113.10'},{net:'corp',ip:'10.0.0.1'}],services:[],sshd:{port:22,gp:'no',atf:'yes'}},
+      {id:'db',name:'db',x:1000,y:230,ifaces:[{net:'corp',ip:'10.0.0.30'}],services:[{port:5432,name:'postgres',bind:'all'}],sshd:null},
+      {id:'ci',name:'ci',x:760,y:440,ifaces:[{net:'build',ip:'172.16.0.5'}],services:[{port:8080,name:'CI dashboard',bind:'all'}],sshd:null}]}},
   chain:{name:'Deep lab: chain two hops',topo:{
     networks:[
       {id:'home',name:'Home LAN',cidr:'192.168.1.0/24',x:100,y:70},
@@ -472,14 +471,14 @@ const LAYOUTS={
       {id:'corp',name:'Corp internal',cidr:'10.0.0.0/24',x:760,y:70},
       {id:'lab',name:'Lab network',cidr:'10.9.0.0/24',x:1100,y:70}],
     hosts:[
-      {id:'laptop',name:'laptop',role:'student',x:250,y:230,ifaces:[{net:'home',ip:'192.168.1.20'},{net:'inet',ip:''}],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null},
-      {id:'bastion',name:'bastion',role:'jump host',x:590,y:230,ifaces:[{net:'inet',ip:'203.0.113.10'},{net:'corp',ip:'10.0.0.1'}],services:[],sshd:{port:22,gp:'no',atf:'yes'}},
-      {id:'labgw',name:'labgw',role:'lab gateway',x:930,y:230,ifaces:[{net:'corp',ip:'10.0.0.40'},{net:'lab',ip:'10.9.0.1'}],services:[],sshd:{port:22,gp:'no',atf:'yes'}},
-      {id:'db',name:'db',role:'server',x:760,y:400,ifaces:[{net:'corp',ip:'10.0.0.30'}],services:[{port:5432,name:'postgres',bind:'all'}],sshd:null},
-      {id:'labapp',name:'labapp',role:'lab server',x:1100,y:400,ifaces:[{net:'lab',ip:'10.9.0.5'}],services:[{port:80,name:'lab app',bind:'all'}],sshd:null}]}},
-  blank:{name:'Blank: laptop only',topo:{
+      {id:'op-station',name:'op-station',x:250,y:230,ifaces:[{net:'home',ip:'192.168.1.20'},{net:'inet',ip:''}],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null},
+      {id:'bastion',name:'bastion',x:590,y:230,ifaces:[{net:'inet',ip:'203.0.113.10'},{net:'corp',ip:'10.0.0.1'}],services:[],sshd:{port:22,gp:'no',atf:'yes'}},
+      {id:'labgw',name:'labgw',x:930,y:230,ifaces:[{net:'corp',ip:'10.0.0.40'},{net:'lab',ip:'10.9.0.1'}],services:[],sshd:{port:22,gp:'no',atf:'yes'}},
+      {id:'db',name:'db',x:760,y:400,ifaces:[{net:'corp',ip:'10.0.0.30'}],services:[{port:5432,name:'postgres',bind:'all'}],sshd:null},
+      {id:'labapp',name:'labapp',x:1100,y:400,ifaces:[{net:'lab',ip:'10.9.0.5'}],services:[{port:80,name:'lab app',bind:'all'}],sshd:null}]}},
+  blank:{name:'Blank: op-station only',topo:{
     networks:[{id:'home',name:'Home LAN',cidr:'192.168.1.0/24',x:320,y:70}],
-    hosts:[{id:'laptop',name:'laptop',role:'student',x:320,y:230,ifaces:[{net:'home',ip:'192.168.1.20'}],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null}]}}
+    hosts:[{id:'op-station',name:'op-station',x:320,y:230,ifaces:[{net:'home',ip:'192.168.1.20'}],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null}]}}
 };
 
 /* ---------- topology queries ---------- */
@@ -636,12 +635,12 @@ function simulate(cmd,id){
   if(p.fatal){p.errors.forEach(e=>log.push({c:'err',t:e}));S.why=p.errors[0]||'';return S;}
   p.warns.forEach(w=>log.push({c:'dim',t:w}));
   if(!p.host){log.push({c:'err',t:USAGE});S.why='No host given';return S;}
-  const r=resolve(p.host,'laptop');
+  const r=resolve(p.host,'op-station');
   if(r.err){log.push({c:'err',t:'ssh: '+r.err});S.why=r.err;return S;}
   const addr=r.iface==='lo'?'127.0.0.1':r.ip;
   if(!r.host){log.push({c:'err',t:`ssh: connect to host ${addr} port ${p.port}: Connection timed out`},{c:'dim',t:`(no host in this network has the address ${addr})`});S.why=`No host has the address ${addr}`;return S;}
   // The SSH connection is an ordinary TCP connection, so it can run through tunnels that are already open.
-  const tr=connect('laptop',addr,p.port);
+  const tr=connect('op-station',addr,p.port);
   const tunneled=tr.steps.some(s=>s.kind==='tunnel');
   const fail=(lines,why)=>{tr.out.forEach(o=>log.push({c:'err',t:o}));lines.forEach(l=>log.push(l));S.why=why;return S;};
   if(!tr.ok){
@@ -659,26 +658,26 @@ function simulate(cmd,id){
   log.push({c:'dim',t:`Authenticated to ${addr} ([${addr}]:${p.port}) using "publickey".`});
   if(S.via.length) log.push({c:'dim',t:`(this SSH connection reaches ${nm(srv)} through session #${S.via.join(' and #')})`});
   const taken=h=>[...inUse(h),...liveTunnels().filter(t=>t.lhost===h).map(t=>({port:t.lport,scope:t.scope}))];
-  const used={laptop:taken('laptop'),[srv]:taken(srv)};
+  const used={'op-station':taken('op-station'),[srv]:taken(srv)};
   const gw=p.flags.has('g')||p.opts.gatewayports==='yes';
   let anyFail=false;
   for(const f of p.fw){
     const t={sid:id,type:f.type,raw:f.raw,reqBind:f.bind,lport:f.lport,dhost:f.dhost,dport:f.dport,ok:false};
     if(f.type==='L'){
-      t.lhost='laptop';t.far=srv;
-      const scope=f.bind===null?(gw?'all':'lo'):hostScope('laptop',f.bind);
+      t.lhost='op-station';t.far=srv;
+      const scope=f.bind===null?(gw?'all':'lo'):hostScope('op-station',f.bind);
       const shownBind=f.bind===null?(gw?'0.0.0.0':'127.0.0.1'):(f.bind===''||f.bind==='*'?'0.0.0.0':f.bind);
       let why=null;
       if(scope===null) why='Cannot assign requested address';
       else if(f.lport<1024&&!p.sudo) why='Permission denied';
-      else if(conflict(used.laptop,f.lport,scope)) why='Address already in use';
+      else if(conflict(used['op-station'],f.lport,scope)) why='Address already in use';
       if(why){
         log.push({c:'err',t:`bind [${shownBind}]:${f.lport}: ${why}`},{c:'err',t:`channel_setup_fwd_listener_tcpip: cannot listen to port: ${f.lport}`},{c:'err',t:'Could not request local forwarding.'});
-        t.why=why==='Permission denied'?`Ports below 1024 need root on the laptop (sudo)`:why==='Address already in use'?`Port ${f.lport} is already in use on the laptop`:`${f.bind} isn't an address on the laptop`;
+        t.why=why==='Permission denied'?`Ports below 1024 need root on the op-station (sudo)`:why==='Address already in use'?`Port ${f.lport} is already in use on the op-station`:`${f.bind} isn't an address on the op-station`;
         anyFail=true;
-      } else {t.ok=true;t.scope=scope;used.laptop.push({port:f.lport,scope});}
+      } else {t.ok=true;t.scope=scope;used['op-station'].push({port:f.lport,scope});}
     } else {
-      t.lhost=srv;t.far='laptop';
+      t.lhost=srv;t.far='op-station';
       const scope=cfg.gp==='no'?'lo':cfg.gp==='yes'?'all':(f.bind===null?'lo':hostScope(srv,f.bind));
       let why=null;
       if(cfg.atf==='no'||cfg.atf==='local') why=`sshd refuses remote forwarding (AllowTcpForwarding ${cfg.atf})`;
@@ -715,7 +714,7 @@ const liveTunnels=()=>liveSessions().flatMap(s=>s.tunnels.filter(t=>t.ok));
 function hopLabel(h,sid,type){
   const outer=h.layers.filter(x=>x!==sid);
   if(outer.length) return `The data crosses ${nm(h.a)} → ${nm(h.b)} inside SSH #${sid}, which itself travels inside SSH #${outer.join(' and #')}: ${h.layers.length} layers of encryption.`;
-  return `The data crosses ${nm(h.a)} → ${nm(h.b)} encrypted inside SSH #${sid}.${type==='R'&&h.b==='laptop'?' That\'s the opposite way to how the connection was opened.':''}`;
+  return `The data crosses ${nm(h.a)} → ${nm(h.b)} encrypted inside SSH #${sid}.${type==='R'&&h.b==='op-station'?' That\'s the opposite way to how the connection was opened.':''}`;
 }
 function transitLabel(h,n,sid){
   const rm=h.layers.filter(x=>!n.layers.includes(x)),add=n.layers.filter(x=>!h.layers.includes(x));
@@ -742,8 +741,8 @@ function connect(from,addr,port){
     steps.push(s1);
     const S=sess(tun.sid),far=tun.far,ch=S.chan++,srv=nm(S.server),cfg=H(S.server).sshd;
     steps.push({kind:'event',label:tun.type==='L'
-      ?`ssh on laptop (session #${S.id}) accepts it and asks ${srv} to open channel ${ch} (direct-tcpip) to ${tun.dhost}:${tun.dport}.`
-      :`sshd on ${srv} accepts it and opens channel ${ch} (forwarded-tcpip) back to the laptop over session #${S.id}.`});
+      ?`ssh on op-station (session #${S.id}) accepts it and asks ${srv} to open channel ${ch} (direct-tcpip) to ${tun.dhost}:${tun.dport}.`
+      :`sshd on ${srv} accepts it and opens channel ${ch} (forwarded-tcpip) back to the op-station over session #${S.id}.`});
     const hops=tun.type==='L'?S.segs:revSegs(S.segs);
     hops.forEach((h,k)=>{
       steps.push({kind:'tunnel',t:tun,hop:h,first:k===0,layers:h.layers.length,label:hopLabel(h,S.id,tun.type)});
@@ -754,7 +753,7 @@ function connect(from,addr,port){
       out.push(`channel ${ch}: open failed: administratively prohibited: open failed`);
       return res(false,`${srv} refused the channel (AllowTcpForwarding ${cfg.atf})`);
     }
-    const who=far===S.server?`sshd on ${srv}`:`ssh on laptop (session #${S.id})`;
+    const who=far===S.server?`sshd on ${srv}`:`ssh on op-station (session #${S.id})`;
     const r=resolve(tun.dhost,far);
     if(r.err){
       steps.push({kind:'event',failed:true,label:`${who} decrypts the data but can't resolve "${tun.dhost}".`});
@@ -822,13 +821,13 @@ function hopPts(h){
   if(h.net&&N(h.net)&&onNet(h.a,h.net)&&onNet(h.b,h.net)){const c=ctr(h.net);return [bd(h.a,c),c,bd(h.b,c)];}
   return [bd(h.a,ctr(h.b)),bd(h.b,ctr(h.a))];
 }
-// A session's path from the laptop to its server, through every hop its SSH connection takes.
+// A session's path from the op-station to its server, through every hop its SSH connection takes.
 const sessPts=id=>sess(id).segs.flatMap(hopPts);
-const sessEnd=(id,host)=>{const p=sessPts(id);return host==='laptop'?p[0]:p[p.length-1];};
+const sessEnd=(id,host)=>{const p=sessPts(id);return host==='op-station'?p[0]:p[p.length-1];};
 // Listener circle: on the box edge where the session leaves; nested sessions sit beside their outer one;
 // pulled inside the box when bound to 127.0.0.1.
 function listenPt(t){
-  const S=sess(t.sid),p=sessPts(t.sid),start=t.lhost==='laptop';
+  const S=sess(t.sid),p=sessPts(t.sid),start=t.lhost==='op-station';
   const e=start?p[0]:p[p.length-1],nx=start?p[1]:p[p.length-2];
   let x=e.x,y=e.y;
   if(S.depth&&nx){const dx=nx.x-e.x,dy=nx.y-e.y,d=Math.hypot(dx,dy)||1;x+=-dy/d*S.depth*16;y+=dx/d*S.depth*16;}
@@ -938,11 +937,10 @@ function renderDiagram(){
   });
   // hosts
   T.hosts.forEach(h=>{
-    const hg=el('g',{class:'node host'+(h.id==='laptop'?' me':'')+(state.sel===h.id?' sel':''),'data-node':h.id,tabindex:0,role:'button','aria-label':`Host ${h.name}`},g);
+    const hg=el('g',{class:'node host'+(h.id==='op-station'?' me':'')+(state.sel===h.id?' sel':''),'data-node':h.id,tabindex:0,role:'button','aria-label':`Host ${h.name}`},g);
     el('rect',{x:h.x-HW,y:h.y-HH,width:HW*2,height:HH*2,rx:7},hg);
     const t=el('text',{x:h.x,y:h.y-16,'text-anchor':'middle'},hg);
     const a=el('tspan',{class:'nm'},t);a.textContent=cut(h.name,16);
-    if(h.role){const b=el('tspan',{class:'rl',dx:6},t);b.textContent=cut(h.role,14);}
     const [ips,sv]=hostLines(h);
     tx(hg,h.x,h.y+3,ips,ips.length>26?'ip sm':'ip');tx(hg,h.x,h.y+21,sv,'sv');
   });
@@ -1071,12 +1069,12 @@ let logLines=[];
 function pushLog(l){logLines.push(l);if(logLines.length>80)logLines=logLines.slice(-80);}
 function renderLog(){
   const box=$('#log');
-  box.innerHTML=logLines.map(l=>l.c==='cmd'?`<div class="cmd"><b>alex@laptop:~$</b> ${esc(l.t)}</div>`:`<div class="${l.c}">${esc(l.t)}</div>`).join('');
+  box.innerHTML=logLines.map(l=>l.c==='cmd'?`<div class="cmd"><b>alex@op-station:~$</b> ${esc(l.t)}</div>`:`<div class="${l.c}">${esc(l.t)}</div>`).join('');
   box.scrollTop=box.scrollHeight;
 }
 
 /* ---------- state ---------- */
-// Every ssh run from the laptop stays open in the background as a numbered session.
+// Every ssh run from the op-station stays open in the background as a numbered session.
 const state={mode:'sandbox',ch:0,sessions:[],sel:null,cfgHost:null,sandbox:null};
 let nextSid=1,hinted=false;
 function openSession(cmd){
@@ -1122,7 +1120,7 @@ function runCommand(cmd){
     else if(!sess(+m[1])) pushLog({c:'err',t:`bash: kill: %${m[1]}: no such job`});
     else closeSession(+m[1]);
   }
-  else if(w[0]==='exit'||w[0]==='logout'){pushLog({c:'cmd',t:cmd});pushLog({c:'dim',t:'(the laptop terminal stays open. Close SSH sessions with kill %N or the Close buttons.)'});}
+  else if(w[0]==='exit'||w[0]==='logout'){pushLog({c:'cmd',t:cmd});pushLog({c:'dim',t:'(the op-station terminal stays open. Close SSH sessions with kill %N or the Close buttons.)'});}
   else {const S=openSession(cmd);renderLog();renderAll();if(S.conn)pickDefaultTarget(S);return;}
   renderLog();renderAll();
 }
@@ -1151,7 +1149,7 @@ function targets(){
 }
 function renderTargets(){
   const from=$('#t-from'),to=$('#t-to'),tv=to.value;
-  let fv=from.value;if(!H(fv)) fv='laptop';
+  let fv=from.value;if(!H(fv)) fv='op-station';
   from.innerHTML=T.hosts.map(h=>`<option value="${esc(h.id)}">${esc(h.name)}</option>`).join('');
   from.value=fv;
   const opt=v=>`<option value="${esc(v)}">${esc(targetLabel(fv,v))}</option>`;
@@ -1180,7 +1178,7 @@ const canUse=(h,t)=>h===t.lhost||H(t.lhost).ifaces.some(i=>i.ip&&onNet(h,i.net)&
 // A listener bound beyond loopback is meant for other hosts, so send from an outside neighbour.
 function defaultSender(t){
   const others=T.hosts.map(h=>h.id).filter(h=>h!==t.lhost);
-  const order=[...others.filter(h=>h!=='laptop'&&h!==sess(t.sid).server),...others];
+  const order=[...others.filter(h=>h!=='op-station'&&h!==sess(t.sid).server),...others];
   if(t.asked) return order.find(h=>H(t.lhost).ifaces.some(i=>i.ip&&onNet(h,i.net)))||t.lhost;
   if(t.scope==='lo') return t.lhost;
   return order.find(h=>canUse(h,t))||t.lhost;
@@ -1198,7 +1196,7 @@ function renderSessions(){
     return;
   }
   box.innerHTML=state.sessions.map(S=>{
-    const head=`<div class="shead"><span class="sid">#${S.id}</span><span>${S.conn?`laptop → ${esc(nm(S.server))}:${S.port}`:'disconnected'}</span>${S.via.length?`<span class="via">via ${esc(S.entry)}, through #${S.via.join(', #')}</span>`:''}<button class="tool sm" type="button" data-close="${S.id}" aria-label="Close session ${S.id}">Close</button></div><code class="scmd">${esc(S.cmd)}</code>`;
+    const head=`<div class="shead"><span class="sid">#${S.id}</span><span>${S.conn?`op-station → ${esc(nm(S.server))}:${S.port}`:'disconnected'}</span>${S.via.length?`<span class="via">via ${esc(S.entry)}, through #${S.via.join(', #')}</span>`:''}<button class="tool sm" type="button" data-close="${S.id}" aria-label="Close session ${S.id}">Close</button></div><code class="scmd">${esc(S.cmd)}</code>`;
     if(!S.conn) return `<div class="sess off">${head}<span class="why">${esc(S.why||'Not connected')}</span></div>`;
     const fw=S.tunnels.map(t=>{
       if(!t.ok) return `<div class="lst fail"><span class="head">-${t.type} ${esc(t.raw)}</span><span class="why">${esc(t.why)}</span></div>`;
@@ -1250,7 +1248,7 @@ function sanitize(o){
   if(nets.length>40||hosts.length>40) throw 'Maps can have at most 40 hosts and 40 networks.';
   const str=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
   const num=(v,d)=>Number.isFinite(+v)&&v!==null&&v!==''?Math.max(-3000,Math.min(5000,Math.round(+v))):d;
-  const ids=new Set(['laptop']);
+  const ids=new Set(['op-station']);
   const fresh=(s,p)=>{const id=typeof s==='string'&&/^[A-Za-z0-9_-]{1,32}$/.test(s)&&!ids.has(s)?s:p+uid();ids.add(id);return id;};
   const netMap={},networks=[];
   nets.forEach((n,i)=>{
@@ -1259,14 +1257,14 @@ function sanitize(o){
     const id=fresh(n.id,'n');netMap[n.id]=id;
     networks.push({id,name:str(n.name,32)||`Network ${i+1}`,cidr:normCidr(p),x:num(n.x,200+i*220),y:num(n.y,70)});
   });
-  let li=hosts.findIndex(h=>h&&h.id==='laptop');
-  if(li<0) li=hosts.findIndex(h=>h&&typeof h.name==='string'&&h.name.toLowerCase()==='laptop');
+  let li=hosts.findIndex(h=>h&&(h.id==='op-station'||h.id==='laptop'));
+  if(li<0) li=hosts.findIndex(h=>h&&typeof h.name==='string'&&['op-station','laptop'].includes(h.name.toLowerCase()));
   const names=new Set(),out=[];
   hosts.forEach((h,i)=>{
     if(!h||typeof h!=='object') throw `Host ${i+1} isn't an object.`;
-    const me=i===li,id=me?'laptop':fresh(h.id,'h');
-    let name=me?'laptop':(str(h.name,24).replace(/[^A-Za-z0-9.-]/g,'-')||'host');
-    if(!me){let k=2,base=name;while(names.has(name.toLowerCase())||name.toLowerCase()==='laptop')name=`${base}-${k++}`;}
+    const me=i===li,id=me?'op-station':fresh(h.id,'h');
+    let name=me?'op-station':(str(h.name,24).replace(/[^A-Za-z0-9.-]/g,'-')||'host');
+    if(!me){let k=2,base=name;while(names.has(name.toLowerCase())||name.toLowerCase()==='op-station')name=`${base}-${k++}`;}
     names.add(name.toLowerCase());
     const seenNet=new Set(),ifaces=[];
     (Array.isArray(h.ifaces)?h.ifaces:[]).slice(0,8).forEach(f=>{
@@ -1282,9 +1280,9 @@ function sanitize(o){
     });
     let sshd=null;
     if(!me&&h.sshd&&typeof h.sshd==='object') sshd={port:toPort(h.sshd.port)||22,gp:GP.includes(h.sshd.gp)?h.sshd.gp:'no',atf:ATF.includes(h.sshd.atf)?h.sshd.atf:'yes'};
-    out.push({id,name,role:str(h.role,16),x:num(h.x,120+i*220),y:num(h.y,230),ifaces,services:svcs,sshd});
+    out.push({id,name,x:num(h.x,120+i*220),y:num(h.y,230),ifaces,services:svcs,sshd});
   });
-  if(li<0) out.unshift({id:'laptop',name:'laptop',role:'student',x:120,y:230,ifaces:[],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null});
+  if(li<0) out.unshift({id:'op-station',name:'op-station',x:120,y:230,ifaces:[],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null});
   return {networks,hosts:out};
 }
 function loadSandbox(){
@@ -1354,8 +1352,8 @@ function addHost(netId){
   if(T.hosts.length>=40) return;
   let k=1;while(T.hosts.some(h=>h.name==='server'+k))k++;
   const n=netId&&N(netId);
-  const p=n?findSpot(n.x,n.y+170):findSpot(H('laptop').x+220,H('laptop').y);
-  const h={id:'h'+uid(),name:'server'+k,role:'server',x:p.x,y:p.y,ifaces:[],services:[{port:80,name:'web',bind:'all'}],sshd:null};
+  const p=n?findSpot(n.x,n.y+170):findSpot(H('op-station').x+220,H('op-station').y);
+  const h={id:'h'+uid(),name:'server'+k,x:p.x,y:p.y,ifaces:[],services:[{port:80,name:'web',bind:'all'}],sshd:null};
   T.hosts.push(h);
   if(n) h.ifaces.push({net:n.id,ip:nextIP(n.id)});
   state.sel=h.id;topoChanged();renderInspector();
@@ -1366,12 +1364,12 @@ function addNet(){
   while(used.has(`10.${k}.0.0/24`))k++;
   let j=1;while(T.networks.some(n=>n.name==='Network '+j))j++;
   const y=T.networks.length?Math.min(...T.networks.map(n=>n.y)):70;
-  const p=findSpot(T.networks.length?Math.max(...T.networks.map(n=>n.x))+220:H('laptop').x,y);
+  const p=findSpot(T.networks.length?Math.max(...T.networks.map(n=>n.x))+220:H('op-station').x,y);
   const n={id:'n'+uid(),name:'Network '+j,cidr:`10.${k}.0.0/24`,x:p.x,y:p.y};
   T.networks.push(n);state.sel=n.id;topoChanged();renderInspector();
 }
 function deleteSel(){
-  const id=state.sel;if(!id||id==='laptop') return;
+  const id=state.sel;if(!id||id==='op-station') return;
   if(H(id)) T.hosts=T.hosts.filter(h=>h.id!==id);
   else {T.networks=T.networks.filter(n=>n.id!==id);T.hosts.forEach(h=>h.ifaces=h.ifaces.filter(i=>i.net!==id));}
   if(state.mode==='sandbox') state.sandbox=T;
@@ -1388,11 +1386,11 @@ let inspMsg='';
 function renderInspector(){
   if(state.mode!=='sandbox') return;
   const box=$('#insp'),title=$('#insp-title'),id=state.sel,h=id&&H(id),n=id&&!h&&N(id);
-  $('#del-node').disabled=!((h&&id!=='laptop')||n);
+  $('#del-node').disabled=!((h&&id!=='op-station')||n);
   const msg=inspMsg?`<p class="msg" role="alert">${esc(inspMsg)}</p>`:'';inspMsg='';
   if(!h&&!n){
     title.textContent='Edit the network';
-    box.innerHTML=`${msg}<p class="hintline">Click a host or network to edit it, or drag it to move it. Use <b>+ Host</b> and <b>+ Network</b> above the diagram to add more.</p><p class="me-note">The laptop is your station. It's always here, and the terminal runs on it.</p>`;
+    box.innerHTML=`${msg}<p class="hintline">Click a host or network to edit it, or drag it to move it. Use <b>+ Host</b> and <b>+ Network</b> above the diagram to add more.</p><p class="me-note">The op-station is your station. It's always here, and the terminal runs on it.</p>`;
     return;
   }
   if(n){
@@ -1404,15 +1402,14 @@ function renderInspector(){
       <div class="btnrow"><button class="tool" id="f-addhere" data-act="add-host-here" type="button">+ Host on this network</button><button class="tool danger" id="f-delnet" data-act="del" type="button">Delete network</button></div>`;
     return;
   }
-  const me=h.id==='laptop';
-  title.textContent=me?'Your laptop':'Host';
+  const me=h.id==='op-station';
+  title.textContent=me?'Your op-station':'Host';
   const netOpts=sel=>T.networks.map(x=>`<option value="${esc(x.id)}"${x.id===sel?' selected':''}>${esc(x.name)} · ${esc(x.cidr)}</option>`).join('');
   const ifs=h.ifaces.map((f,k)=>{const w=ipWarn(h,f);return `<div class="irow"><select id="if-net-${k}" data-f="ifnet" data-i="${k}" aria-label="Network">${netOpts(f.net)}</select><input class="txt" id="if-ip-${k}" data-f="ifip" data-i="${k}" value="${esc(f.ip)}" placeholder="no address (NAT)" aria-label="IP address" spellcheck="false"><button class="rm" id="if-rm-${k}" type="button" data-act="rm-if" data-i="${k}" aria-label="Remove this interface">×</button></div>${w?`<p class="warn">${esc(w)}</p>`:''}`;}).join('');
   const svs=h.services.map((s,k)=>`<div class="srow"><input class="txt" id="sv-port-${k}" data-f="svport" data-i="${k}" value="${s.port}" inputmode="numeric" aria-label="Port"><input class="txt" id="sv-name-${k}" data-f="svname" data-i="${k}" value="${esc(s.name)}" maxlength="24" aria-label="Service name"><select id="sv-bind-${k}" data-f="svbind" data-i="${k}" aria-label="Listens on"><option value="all"${s.bind==='all'?' selected':''}>0.0.0.0</option><option value="lo"${s.bind==='lo'?' selected':''}>127.0.0.1</option></select><button class="rm" id="sv-rm-${k}" type="button" data-act="rm-svc" data-i="${k}" aria-label="Remove this service">×</button></div>`).join('');
   box.innerHTML=`${msg}
     ${me?'<p class="me-note">Your station. The terminal runs here, so it can\'t be deleted or renamed.</p>':''}
     <label class="field">Name<input class="txt" id="f-name" data-f="name" value="${esc(h.name)}" maxlength="24" ${me?'readonly':''}></label>
-    <label class="field">Label<input class="txt" id="f-role" data-f="role" value="${esc(h.role)}" maxlength="16"></label>
     ${me?'':`<label class="chk"><input type="checkbox" id="f-sshd" data-f="sshd" ${h.sshd?'checked':''}> Runs an SSH server</label>
     ${h.sshd?`<label class="field">SSH port<input class="txt" id="f-sshport" data-f="sshport" value="${h.sshd.port}" inputmode="numeric"></label>`:''}`}
     <h3>Interfaces</h3>
@@ -1428,10 +1425,9 @@ function editField(f,inp){
     case 'name':{
       let s=v.replace(/[^A-Za-z0-9.-]/g,'-').slice(0,24);
       if(!s) inspMsg='A host needs a name.';
-      else if(s.toLowerCase()==='laptop'||T.hosts.some(x=>x!==h&&x.name.toLowerCase()===s.toLowerCase())) inspMsg=`Another host is already called ${s}.`;
+      else if(s.toLowerCase()==='op-station'||T.hosts.some(x=>x!==h&&x.name.toLowerCase()===s.toLowerCase())) inspMsg=`Another host is already called ${s}.`;
       else h.name=s;
       break;}
-    case 'role': h.role=v.slice(0,16);break;
     case 'sshd': h.sshd=v?{port:22,gp:'no',atf:'yes'}:null;break;
     case 'sshport':{const p=toPort(v);if(!p)inspMsg='Ports run from 1 to 65535.';else if(h.services.some(s=>s.port===p))inspMsg=`Port ${p} is already used by a service on ${h.name}.`;else h.sshd.port=p;break;}
     case 'ifnet':{
@@ -1518,7 +1514,7 @@ $('#export-btn').addEventListener('click',()=>openIO('export'));
 $('#import-btn').addEventListener('click',()=>openIO('import'));
 
 const EXAMPLES=[
-  ['-L: intranet wiki on laptop:8080','ssh alex@203.0.113.10 -L 8080:10.0.0.20:80'],
+  ['-L: intranet wiki on op-station:8080','ssh alex@203.0.113.10 -L 8080:10.0.0.20:80'],
   ['-L: bastion\'s own admin panel','ssh alex@203.0.113.10 -L 9090:127.0.0.1:9090'],
   ['-L: shared with the coworker','ssh alex@203.0.113.10 -L 0.0.0.0:5432:10.0.0.20:5432'],
   ['-R: dev app on bastion:8000','ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000'],
@@ -1526,75 +1522,75 @@ const EXAMPLES=[
   ['-R: 0.0.0.0 honoured (GatewayPorts clientspecified)','ssh alex@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000',{gp:'clientspecified',atf:'yes'}],
   ['-L and -R together','ssh alex@203.0.113.10 -L 8080:10.0.0.20:80 -R 8000:127.0.0.1:3000'],
   ['Mistake: -R to the intranet','ssh alex@203.0.113.10 -R 5432:10.0.0.20:5432'],
-  ['Mistake: -L back to the laptop','ssh alex@203.0.113.10 -L 8080:192.168.1.20:3000']
+  ['Mistake: -L back to the op-station','ssh alex@203.0.113.10 -L 8080:192.168.1.20:3000']
 ];
 
 /* ---------- challenges ---------- */
 // tests: from host → the address that host would naturally use for `host` (or t.addr), expecting a service or a failure.
 const CH=[
-  {layout:'classic',t:'L',title:'Wiki on localhost',goal:'From the laptop, <code>http://127.0.0.1:8080</code> should open the wiki on the intranet server (10.0.0.20:80).',
-   tests:[{from:'laptop',host:'laptop',port:8080,e:{host:'intranet',port:80}}],
-   hint:'The listener belongs on the laptop. Only the bastion can reach the intranet.',
+  {layout:'classic',t:'L',title:'Wiki on localhost',goal:'From the op-station, <code>http://127.0.0.1:8080</code> should open the wiki on the intranet server (10.0.0.20:80).',
+   tests:[{from:'op-station',host:'op-station',port:8080,e:{host:'intranet',port:80}}],
+   hint:'The listener belongs on the op-station. Only the bastion can reach the intranet.',
    sol:'<code>ssh alex@203.0.113.10 -L 8080:10.0.0.20:80</code>',solCmd:'ssh alex@203.0.113.10 -L 8080:10.0.0.20:80'},
-  {layout:'classic',t:'L',title:'Bastion admin panel',goal:'The bastion\'s admin panel listens only on the bastion\'s own 127.0.0.1:9090. Reach it from laptop port 9090.',
-   tests:[{from:'laptop',host:'laptop',port:9090,e:{host:'bastion',port:9090}}],
+  {layout:'classic',t:'L',title:'Bastion admin panel',goal:'The bastion\'s admin panel listens only on the bastion\'s own 127.0.0.1:9090. Reach it from op-station port 9090.',
+   tests:[{from:'op-station',host:'op-station',port:9090,e:{host:'bastion',port:9090}}],
    hint:'With -L, the SSH server looks up the destination host. So 127.0.0.1 means the bastion.',
    sol:'<code>ssh alex@203.0.113.10 -L 9090:127.0.0.1:9090</code>',solCmd:'ssh alex@203.0.113.10 -L 9090:127.0.0.1:9090'},
-  {layout:'classic',t:'L',title:'Share with a coworker',goal:'Your coworker (192.168.1.30) needs the database. Let them connect to <code>192.168.1.20:5432</code> on your laptop.',
-   tests:[{from:'coworker',host:'laptop',port:5432,e:{host:'intranet',port:5432}}],
+  {layout:'classic',t:'L',title:'Share with a coworker',goal:'Your coworker (192.168.1.30) needs the database. Let them connect to <code>192.168.1.20:5432</code> on your op-station.',
+   tests:[{from:'coworker',host:'op-station',port:5432,e:{host:'intranet',port:5432}}],
    hint:'A -L listener binds to 127.0.0.1 by default. Give it a bind address, or add -g.',
    sol:'<code>ssh alex@203.0.113.10 -L 0.0.0.0:5432:10.0.0.20:5432</code>. <code>-g</code> or <code>-L 192.168.1.20:5432:10.0.0.20:5432</code> also work.',solCmd:'ssh alex@203.0.113.10 -L 0.0.0.0:5432:10.0.0.20:5432'},
-  {layout:'classic',t:'R',title:'Webhook callback',goal:'A job on the bastion calls <code>http://127.0.0.1:8000</code>. It should reach the dev app on your laptop (127.0.0.1:3000).',
-   tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'laptop',port:3000}}],
-   hint:'The listener belongs on the bastion. With -R, the laptop looks up the destination host.',
+  {layout:'classic',t:'R',title:'Webhook callback',goal:'A job on the bastion calls <code>http://127.0.0.1:8000</code>. It should reach the dev app on your op-station (127.0.0.1:3000).',
+   tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'op-station',port:3000}}],
+   hint:'The listener belongs on the bastion. With -R, the op-station looks up the destination host.',
    sol:'<code>ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000</code>',solCmd:'ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000'},
   {layout:'classic',t:'R',title:'Demo for the intranet',goal:'Show your dev app to the intranet server at <code>10.0.0.1:8000</code> on the bastion. You may edit the bastion\'s sshd_config.',
-   tests:[{from:'intranet',host:'bastion',port:8000,e:{host:'laptop',port:3000}}],
+   tests:[{from:'intranet',host:'bastion',port:8000,e:{host:'op-station',port:3000}}],
    hint:'sshd binds -R listeners to loopback unless GatewayPorts says otherwise.',
    sol:'Set GatewayPorts to <code>clientspecified</code>, then run <code>ssh alex@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000</code>. GatewayPorts <code>yes</code> also works, but it exposes every -R listener.',solCmd:'ssh alex@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000',solCfg:{bastion:{gp:'clientspecified'}}},
   {layout:'classic',t:'S',title:'Close the exposure',goal:'Other hosts can reach your dev app through bastion port 8000. Keep it working for the bastion itself and block everyone else.',
    cfg:{bastion:{gp:'yes'}},cmd:'ssh alex@203.0.113.10 -R 127.0.0.1:8000:127.0.0.1:3000',
-   tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'laptop',port:3000}},{from:'intranet',host:'bastion',port:8000,e:'fail'},{from:'laptop',host:'bastion',port:8000,e:'fail'}],
+   tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'op-station',port:3000}},{from:'intranet',host:'bastion',port:8000,e:'fail'},{from:'op-station',host:'bastion',port:8000,e:'fail'}],
    hint:'The command already asks for 127.0.0.1. Which side decides the bind address for a -R listener?',
    sol:'Set GatewayPorts to <code>no</code> (or <code>clientspecified</code>). With <code>yes</code>, sshd binds every -R listener to all interfaces, whatever the client asks for.',solCmd:'ssh alex@203.0.113.10 -R 127.0.0.1:8000:127.0.0.1:3000',solCfg:{bastion:{gp:'no'}}},
-  {layout:'classic',t:'R',title:'Internal-only relay',goal:'The intranet server must reach your coworker\'s file share (192.168.1.30:8000) at bastion port 8001. The laptop must not be able to use that port.',
-   tests:[{from:'intranet',host:'bastion',port:8001,e:{host:'coworker',port:8000}},{from:'laptop',host:'bastion',port:8001,e:'fail'}],
-   hint:'Bind the bastion listener to its internal interface only. The laptop can reach the coworker. The bastion can\'t.',
+  {layout:'classic',t:'R',title:'Internal-only relay',goal:'The intranet server must reach your coworker\'s file share (192.168.1.30:8000) at bastion port 8001. The op-station must not be able to use that port.',
+   tests:[{from:'intranet',host:'bastion',port:8001,e:{host:'coworker',port:8000}},{from:'op-station',host:'bastion',port:8001,e:'fail'}],
+   hint:'Bind the bastion listener to its internal interface only. The op-station can reach the coworker. The bastion can\'t.',
    sol:'Set GatewayPorts to <code>clientspecified</code>, then run <code>ssh alex@203.0.113.10 -R 10.0.0.1:8001:192.168.1.30:8000</code>.',solCmd:'ssh alex@203.0.113.10 -R 10.0.0.1:8001:192.168.1.30:8000',solCfg:{bastion:{gp:'clientspecified'}}},
-  {layout:'classic',t:'L',title:'Port 80 at home',goal:'Open the wiki at <code>http://127.0.0.1</code> (port 80) on the laptop.',
-   tests:[{from:'laptop',host:'laptop',port:80,e:{host:'intranet',port:80}}],
-   hint:'Ports below 1024 are privileged on the laptop.',
+  {layout:'classic',t:'L',title:'Port 80 at home',goal:'Open the wiki at <code>http://127.0.0.1</code> (port 80) on the op-station.',
+   tests:[{from:'op-station',host:'op-station',port:80,e:{host:'intranet',port:80}}],
+   hint:'Ports below 1024 are privileged on the op-station.',
    sol:'<code>sudo ssh alex@203.0.113.10 -L 80:10.0.0.20:80</code>',solCmd:'sudo ssh alex@203.0.113.10 -L 80:10.0.0.20:80'},
   {layout:'classic',t:'S',title:'Policy says no',goal:'The bastion admin set AllowTcpForwarding to <code>remote</code>. Make the dev app reachable on the bastion at <code>127.0.0.1:8000</code> anyway, without changing sshd_config.',
    cfg:{bastion:{atf:'remote'}},
-   tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'laptop',port:3000}}],
+   tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'op-station',port:3000}}],
    hint:'"remote" still allows one direction of forwarding. Which one?',
    sol:'<code>ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000</code>. "remote" permits -R and blocks -L channels.',solCmd:'ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000'},
-  {layout:'twohop',t:'L',title:'Pick the right door',goal:'From the laptop, <code>http://127.0.0.1:8081</code> should open the CI dashboard on the build server (172.16.0.5:8080).',
-   tests:[{from:'laptop',host:'laptop',port:8081,e:{host:'ci',port:8080}}],
+  {layout:'twohop',t:'L',title:'Pick the right door',goal:'From the op-station, <code>http://127.0.0.1:8081</code> should open the CI dashboard on the build server (172.16.0.5:8080).',
+   tests:[{from:'op-station',host:'op-station',port:8081,e:{host:'ci',port:8080}}],
    hint:'Two hosts run sshd. Follow the lines: which one is on the build network?',
    sol:'<code>ssh alex@203.0.113.20 -L 8081:172.16.0.5:8080</code>. The bastion can\'t reach 172.16.0.0/24.',solCmd:'ssh alex@203.0.113.20 -L 8081:172.16.0.5:8080'},
-  {layout:'twohop',t:'L',title:'Database, other door',goal:'Reach the corp database (10.0.0.30:5432) at <code>127.0.0.1:15432</code> on the laptop.',
-   tests:[{from:'laptop',host:'laptop',port:15432,e:{host:'db',port:5432}}],
+  {layout:'twohop',t:'L',title:'Database, other door',goal:'Reach the corp database (10.0.0.30:5432) at <code>127.0.0.1:15432</code> on the op-station.',
+   tests:[{from:'op-station',host:'op-station',port:15432,e:{host:'db',port:5432}}],
    hint:'gitbox can\'t see the corp network. Which server can?',
    sol:'<code>ssh alex@203.0.113.10 -L 15432:10.0.0.30:5432</code>',solCmd:'ssh alex@203.0.113.10 -L 15432:10.0.0.30:5432'},
   {layout:'twohop',t:'R',title:'CI calls home',goal:'The CI server must reach your dev app at <code>172.16.0.1:9000</code> on gitbox. Nobody on the Internet side may use gitbox port 9000. You may edit gitbox\'s sshd_config.',
-   tests:[{from:'ci',host:'gitbox',port:9000,e:{host:'laptop',port:3000}},{from:'laptop',host:'gitbox',port:9000,e:'fail'}],
+   tests:[{from:'ci',host:'gitbox',port:9000,e:{host:'op-station',port:3000}},{from:'op-station',host:'gitbox',port:9000,e:'fail'}],
    hint:'Bind the -R listener to gitbox\'s build-network address only. sshd has to allow a client-chosen bind address.',
    sol:'Set gitbox\'s GatewayPorts to <code>clientspecified</code>, then run <code>ssh alex@203.0.113.20 -R 172.16.0.1:9000:127.0.0.1:3000</code>.',solCmd:'ssh alex@203.0.113.20 -R 172.16.0.1:9000:127.0.0.1:3000',solCfg:{gitbox:{gp:'clientspecified'}}},
-  {layout:'chain',t:'C',title:'Two hops deep',goal:'From the laptop, <code>http://127.0.0.1:8090</code> should open the lab app (10.9.0.5:80). Only the lab gateway can reach the lab network, and only the bastion can reach the lab gateway.',
-   tests:[{from:'laptop',host:'laptop',port:8090,e:{host:'labapp',port:80}}],
-   hint:'One ssh can\'t do it. First forward a laptop port to the lab gateway\'s SSH port (10.0.0.40:22) through the bastion. Then run a second ssh to that laptop port.',
+  {layout:'chain',t:'C',title:'Two hops deep',goal:'From the op-station, <code>http://127.0.0.1:8090</code> should open the lab app (10.9.0.5:80). Only the lab gateway can reach the lab network, and only the bastion can reach the lab gateway.',
+   tests:[{from:'op-station',host:'op-station',port:8090,e:{host:'labapp',port:80}}],
+   hint:'One ssh can\'t do it. First forward a op-station port to the lab gateway\'s SSH port (10.0.0.40:22) through the bastion. Then run a second ssh to that op-station port.',
    sol:'Run <code>ssh alex@203.0.113.10 -L 2222:10.0.0.40:22</code>, then <code>ssh -p 2222 alex@127.0.0.1 -L 8090:10.9.0.5:80</code>. The second session\'s SSH traffic travels inside the first.',
    solCmd:['ssh alex@203.0.113.10 -L 2222:10.0.0.40:22','ssh -p 2222 alex@127.0.0.1 -L 8090:10.9.0.5:80']},
   {layout:'chain',t:'C',title:'Call back through two hops',goal:'The lab app server (10.9.0.5) must reach your dev app at <code>http://10.9.0.1:9000</code> on the lab gateway. You may edit the lab gateway\'s sshd_config.',
-   tests:[{from:'labapp',host:'labgw',port:9000,e:{host:'laptop',port:3000}}],
+   tests:[{from:'labapp',host:'labgw',port:9000,e:{host:'op-station',port:3000}}],
    hint:'Reach the lab gateway\'s sshd through a first tunnel, then open the -R from a second session. Which server\'s GatewayPorts decides where that listener binds?',
    sol:'Set labgw\'s GatewayPorts to <code>clientspecified</code>. Run <code>ssh alex@203.0.113.10 -L 2222:10.0.0.40:22</code>, then <code>ssh -p 2222 alex@127.0.0.1 -R 10.9.0.1:9000:127.0.0.1:3000</code>.',
    solCmd:['ssh alex@203.0.113.10 -L 2222:10.0.0.40:22','ssh -p 2222 alex@127.0.0.1 -R 10.9.0.1:9000:127.0.0.1:3000'],solCfg:{labgw:{gp:'clientspecified'}}},
   {layout:'chain',t:'C',title:'Pull the rug',goal:'Two sessions are open, and session #2 runs through session #1. Keep the lab app reachable at <code>127.0.0.1:8090</code> while closing as many sessions as you can.',
    cmd:['ssh alex@203.0.113.10 -L 2222:10.0.0.40:22 -L 5432:10.0.0.30:5432','ssh -p 2222 alex@127.0.0.1 -L 8090:10.9.0.5:80'],
-   tests:[{from:'laptop',host:'laptop',port:8090,e:{host:'labapp',port:80}},{from:'laptop',host:'laptop',port:5432,e:'fail'}],
+   tests:[{from:'op-station',host:'op-station',port:8090,e:{host:'labapp',port:80}},{from:'op-station',host:'op-station',port:5432,e:'fail'}],
    hint:'Try kill %1 and watch what happens to #2. Can you get the 8090 forward back without the database forward?',
    sol:'Closing #1 also ends #2, because #2\'s SSH connection ran through it. Close both, then run <code>ssh alex@203.0.113.10 -L 2222:10.0.0.40:22</code> and <code>ssh -p 2222 alex@127.0.0.1 -L 8090:10.9.0.5:80</code>.',
    solCmd:['ssh alex@203.0.113.10 -L 2222:10.0.0.40:22','ssh -p 2222 alex@127.0.0.1 -L 8090:10.9.0.5:80']}

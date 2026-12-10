@@ -184,7 +184,6 @@ summary{cursor:pointer;color:var(--muted);font-weight:600}
 .host.win rect{stroke:var(--netsh)}
 .host.active rect{stroke:var(--term-prompt);stroke-width:2.4}
 .host .nm{font:600 15px var(--f-display);fill:var(--ink)}
-.host .rl{font:500 10.5px var(--f-mono);fill:var(--muted)}
 .host .ip{font:500 11px var(--f-mono);fill:var(--ink)} .host .ip.sm{font-size:10px}
 .host .sv{font:10px var(--f-mono);fill:var(--muted)}
 .host .os{font:600 9.5px var(--f-mono);letter-spacing:.08em}
@@ -359,22 +358,22 @@ const r1=v=>Math.round(v*10)/10;
 const dispTool=t=>t==='ncpipe'?'nc':t;
 
 /* ---------- fixed network ---------- */
-// Three networks. workstation reaches only the edge net; relay bridges edge-core; winrelay bridges core-dmz.
+// Three networks. op-station reaches only the edge net; relay bridges edge-core; winrelay bridges core-dmz.
 const NETS=[
   {id:'edge',name:'EDGE',cidr:'10.10.0.0/24',x:255,y:150},
   {id:'core',name:'CORE',cidr:'10.0.0.0/24',x:650,y:150},
   {id:'dmz',name:'DMZ',cidr:'172.16.0.0/24',x:650,y:380}
 ];
 const HOSTS=[
-  {id:'workstation',name:'workstation',role:'you',os:'linux',x:95,y:150,user:'ops',
+  {id:'op-station',name:'op-station',os:'linux',x:95,y:150,user:'ops',
    ifaces:[{net:'edge',ip:'10.10.0.10'}],services:[{port:3000,name:'dev app',bind:'lo'}]},
-  {id:'relay',name:'relay',role:'linux jump',os:'linux',x:455,y:150,user:'ops',
+  {id:'relay',name:'relay',os:'linux',x:455,y:150,user:'ops',
    ifaces:[{net:'edge',ip:'10.10.0.20'},{net:'core',ip:'10.0.0.1'}],services:[{port:9090,name:'admin',bind:'lo'}]},
-  {id:'appsrv',name:'appsrv',role:'server',os:'linux',x:910,y:150,user:'root',
+  {id:'appsrv',name:'appsrv',os:'linux',x:910,y:150,user:'root',
    ifaces:[{net:'core',ip:'10.0.0.50'}],services:[{port:8080,name:'web UI',bind:'all'},{port:5432,name:'postgres',bind:'all'}]},
-  {id:'winrelay',name:'winrelay',role:'windows jump',os:'windows',x:650,y:300,user:'Administrator',
+  {id:'winrelay',name:'winrelay',os:'windows',x:650,y:300,user:'Administrator',
    ifaces:[{net:'core',ip:'10.0.0.2'},{net:'dmz',ip:'172.16.0.1'}],services:[]},
-  {id:'dmzsrv',name:'dmzsrv',role:'server',os:'linux',x:910,y:380,user:'root',
+  {id:'dmzsrv',name:'dmzsrv',os:'linux',x:910,y:380,user:'root',
    ifaces:[{net:'dmz',ip:'172.16.0.50'}],services:[{port:3000,name:'internal app',bind:'all'}]}
 ];
 const H=id=>HOSTS.find(h=>h.id===id);
@@ -706,7 +705,6 @@ function renderDiagram(){
     el('rect',{x:h.x-HW,y:h.y-HH,width:HW*2,height:HH*2,rx:7},hg);
     const t=el('text',{x:h.x,y:h.y-15,'text-anchor':'middle'},hg);
     const a=el('tspan',{class:'nm'},t);a.textContent=h.name;
-    const b=el('tspan',{class:'rl',dx:6},t);b.textContent=h.role;
     const [ips,sv]=hostLines(h);
     tx(hg,h.x,h.y+2,ips,ips.length>26?'ip sm':'ip');
     if(sv)tx(hg,h.x,h.y+19,sv,'sv');
@@ -939,7 +937,7 @@ function targetGroups(){
   return [['Redirector listeners',red],['Services, direct',svc]].filter(g=>g[1].length);
 }
 function renderTargets(){
-  const from=$('#t-from'),to=$('#t-to'),fv=from.value||'workstation',tv=to.value;
+  const from=$('#t-from'),to=$('#t-to'),fv=from.value||'op-station',tv=to.value;
   from.innerHTML=HOSTS.map(h=>`<option value="${h.id}">${esc(h.name)}</option>`).join('');
   from.value=fv;
   const opt=v=>`<option value="${esc(v)}">${esc(targetLabel(fv,v))}</option>`;
@@ -999,17 +997,17 @@ function renderExamples(){
 /* ---------- challenges ---------- */
 const CH=[
   {t:'socat',title:'Reach the web UI',
-   goal:'From <code>workstation</code>, reach the web UI on <code>appsrv</code> (10.0.0.50:8080). workstation is on the edge net only; <code>relay</code> bridges edge and core.',
-   tests:[{from:'workstation',addr:'10.10.0.20',port:8080,e:{host:'appsrv',port:8080}}],
-   hint:'Run a socat listener on relay, bound so workstation can reach it, forwarding to appsrv:8080.',
+   goal:'From <code>op-station</code>, reach the web UI on <code>appsrv</code> (10.0.0.50:8080). op-station is on the edge net only; <code>relay</code> bridges edge and core.',
+   tests:[{from:'op-station',addr:'10.10.0.20',port:8080,e:{host:'appsrv',port:8080}}],
+   hint:'Run a socat listener on relay, bound so op-station can reach it, forwarding to appsrv:8080.',
    sol:[{host:'relay',cmd:'socat TCP-LISTEN:8080,fork,reuseaddr TCP:10.0.0.50:8080'}],
-   solText:'On <code>relay</code>: <code>socat TCP-LISTEN:8080,fork,reuseaddr TCP:10.0.0.50:8080</code>. Then from workstation connect to <code>10.10.0.20:8080</code>.'},
+   solText:'On <code>relay</code>: <code>socat TCP-LISTEN:8080,fork,reuseaddr TCP:10.0.0.50:8080</code>. Then from op-station connect to <code>10.10.0.20:8080</code>.'},
   {t:'ncat',title:'Reach postgres with ncat',
-   goal:'Same idea, different tool. From <code>workstation</code>, reach postgres on <code>appsrv</code> (10.0.0.50:5432), relaying through <code>relay</code> with ncat.',
-   tests:[{from:'workstation',addr:'10.10.0.20',port:5432,e:{host:'appsrv',port:5432}}],
+   goal:'Same idea, different tool. From <code>op-station</code>, reach postgres on <code>appsrv</code> (10.0.0.50:5432), relaying through <code>relay</code> with ncat.',
+   tests:[{from:'op-station',addr:'10.10.0.20',port:5432,e:{host:'appsrv',port:5432}}],
    hint:'ncat -l <port> --sh-exec "ncat <host> <port>" on relay.',
    sol:[{host:'relay',cmd:'ncat -l 5432 --sh-exec "ncat 10.0.0.50 5432"'}],
-   solText:'On <code>relay</code>: <code>ncat -l 5432 --sh-exec "ncat 10.0.0.50 5432"</code>. Then connect from workstation to <code>10.10.0.20:5432</code>.'},
+   solText:'On <code>relay</code>: <code>ncat -l 5432 --sh-exec "ncat 10.0.0.50 5432"</code>. Then connect from op-station to <code>10.10.0.20:5432</code>.'},
   {t:'netsh',title:'Windows portproxy',
    goal:'From <code>appsrv</code> (on the core net), reach the internal app on <code>dmzsrv</code> (172.16.0.50:3000). Only <code>winrelay</code> touches the dmz. Set up a portproxy on winrelay.',
    tests:[{from:'appsrv',addr:'10.0.0.2',port:3000,e:{host:'dmzsrv',port:3000}}],
@@ -1017,22 +1015,22 @@ const CH=[
    sol:[{host:'winrelay',cmd:'netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50'}],
    solText:'On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50</code>. Then from appsrv connect to <code>10.0.0.2:3000</code>.'},
   {t:'chain',title:'Chain across two jumps',
-   goal:'From <code>workstation</code>, reach the internal app on <code>dmzsrv</code> (172.16.0.50:3000). It takes two relays: <code>relay</code> (edge→core) and <code>winrelay</code> (core→dmz).',
-   tests:[{from:'workstation',addr:'10.10.0.20',port:3000,e:{host:'dmzsrv',port:3000}}],
+   goal:'From <code>op-station</code>, reach the internal app on <code>dmzsrv</code> (172.16.0.50:3000). It takes two relays: <code>relay</code> (edge→core) and <code>winrelay</code> (core→dmz).',
+   tests:[{from:'op-station',addr:'10.10.0.20',port:3000,e:{host:'dmzsrv',port:3000}}],
    hint:'Point a socat listener on relay at winrelay\'s portproxy (10.0.0.2:3000), and have winrelay\'s portproxy forward to dmzsrv:3000.',
    sol:[{host:'winrelay',cmd:'netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50'},
         {host:'relay',cmd:'socat TCP-LISTEN:3000,fork,reuseaddr TCP:10.0.0.2:3000'}],
-   solText:'Two hops:<br>• On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50</code><br>• On <code>relay</code>: <code>socat TCP-LISTEN:3000,fork,reuseaddr TCP:10.0.0.2:3000</code><br>Then from workstation connect to <code>10.10.0.20:3000</code>. The packet crosses relay, then winrelay, then dmzsrv.'},
+   solText:'Two hops:<br>• On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50</code><br>• On <code>relay</code>: <code>socat TCP-LISTEN:3000,fork,reuseaddr TCP:10.0.0.2:3000</code><br>Then from op-station connect to <code>10.10.0.20:3000</code>. The packet crosses relay, then winrelay, then dmzsrv.'},
   {t:'ncpipe',title:'Two-way relay with nc',
-   goal:'Plain <code>nc</code> plus a pipe only carries traffic one way. From <code>workstation</code>, reach the web UI on <code>appsrv</code> (10.0.0.50:8080) by relaying through <code>relay</code> with <code>nc</code> and a named pipe for the return path.',
+   goal:'Plain <code>nc</code> plus a pipe only carries traffic one way. From <code>op-station</code>, reach the web UI on <code>appsrv</code> (10.0.0.50:8080) by relaying through <code>relay</code> with <code>nc</code> and a named pipe for the return path.',
    hint:'On relay: mkfifo a pipe, then nc -l 8080 < pipe | nc 10.0.0.50 8080 > pipe. The fifo loops the reply back; without it the session stalls.',
    sol:[{host:'relay',cmd:'mkfifo /tmp/relay'},{host:'relay',cmd:'nc -l 8080 < /tmp/relay | nc 10.0.0.50 8080 > /tmp/relay'}],
-   tests:[{from:'workstation',addr:'10.10.0.20',port:8080,e:{host:'appsrv',port:8080}}],
-   solText:'On <code>relay</code>, two commands:<br>• <code>mkfifo /tmp/relay</code><br>• <code>nc -l 8080 &lt; /tmp/relay | nc 10.0.0.50 8080 &gt; /tmp/relay</code><br>Then from workstation connect to <code>10.10.0.20:8080</code>. Drop the fifo and the reply has no way back.'},
+   tests:[{from:'op-station',addr:'10.10.0.20',port:8080,e:{host:'appsrv',port:8080}}],
+   solText:'On <code>relay</code>, two commands:<br>• <code>mkfifo /tmp/relay</code><br>• <code>nc -l 8080 &lt; /tmp/relay | nc 10.0.0.50 8080 &gt; /tmp/relay</code><br>Then from op-station connect to <code>10.10.0.20:8080</code>. Drop the fifo and the reply has no way back.'},
   {t:'socat',title:'The loopback trap',
-   goal:'On <code>relay</code>, a socat listener bound to <code>127.0.0.1:8080</code> forwards to appsrv:8080 — but workstation can\'t use it. Fix it so workstation reaches appsrv:8080, without changing the target.',
+   goal:'On <code>relay</code>, a socat listener bound to <code>127.0.0.1:8080</code> forwards to appsrv:8080 — but op-station can\'t use it. Fix it so op-station reaches appsrv:8080, without changing the target.',
    preset:[{host:'relay',cmd:'socat TCP-LISTEN:8080,bind=127.0.0.1,fork TCP:10.0.0.50:8080'}],
-   tests:[{from:'workstation',addr:'10.10.0.20',port:8080,e:{host:'appsrv',port:8080}}],
+   tests:[{from:'op-station',addr:'10.10.0.20',port:8080,e:{host:'appsrv',port:8080}}],
    hint:'A listener on 127.0.0.1 only accepts connections from the host itself. Two sockets can\'t share a port, so Stop the loopback listener first (the Stop button on its card, like Ctrl-C), then start one bound to all interfaces (drop bind=, or bind=0.0.0.0).',
    sol:[{host:'relay',cmd:'socat TCP-LISTEN:8080,fork,reuseaddr TCP:10.0.0.50:8080'}],
    solText:'Stop the loopback listener (its Stop button), then rebind to every interface. On <code>relay</code>: <code>socat TCP-LISTEN:8080,fork,reuseaddr TCP:10.0.0.50:8080</code> (no <code>bind=127.0.0.1</code>). Apply solution does the stop for you.'}
@@ -1048,9 +1046,9 @@ function clearReds(){state.reds=[];state.fifos={};redSeq=1;}
 function openChallenge(i){
   state.ch=i;const c=CH[i];
   clearReds();logLines=[];
-  state.term='workstation';
+  state.term='op-station';
   if(c.preset)c.preset.forEach(s=>runOn(s.host,s.cmd,false));
-  state.term='workstation';renderPrompt();
+  state.term='op-station';renderPrompt();
   $('#cmd').value='';
   $('#ch-title').textContent=`${i+1} · ${c.title}`;
   $('#ch-goal').innerHTML=c.goal;
@@ -1083,7 +1081,7 @@ function check(){
 function replayCheck(k){const r=lastChecks[k];if(!r)return;setSender(r.t.from);setTarget(`${r.t.addr}:${r.t.port}`);playAll(trace(r.t.from,r.t.addr,r.t.port));}
 
 /* ---------- state + wiring ---------- */
-const state={reds:[],fifos:{},term:'workstation',mode:'sandbox',ch:0};
+const state={reds:[],fifos:{},term:'op-station',mode:'sandbox',ch:0};
 const fifosOf=host=>state.fifos[host]||(state.fifos[host]=new Set());
 function renderAll(){renderDiagram();renderReds();renderTargets();renderExamples();}
 function selectHost(id){
@@ -1098,7 +1096,7 @@ function setMode(m){
   $('#panel-sandbox').hidden=m!=='sandbox';
   $('#panel-challenges').hidden=m!=='challenges';
   if(m==='challenges')openChallenge(state.ch);
-  else{clearReds();logLines=[];state.term='workstation';$('#cmd').value='';renderPrompt();renderLog();renderAll();resetPlayer();setSender('workstation');}
+  else{clearReds();logLines=[];state.term='op-station';$('#cmd').value='';renderPrompt();renderLog();renderAll();resetPlayer();setSender('op-station');}
 }
 $('#tab-sandbox').addEventListener('click',()=>setMode('sandbox'));
 $('#tab-challenges').addEventListener('click',()=>setMode('challenges'));
@@ -1133,7 +1131,7 @@ $('#ch-apply').addEventListener('click',()=>{
   const c=CH[state.ch];clearReds();logLines=[];
   if(c.preset)c.preset.forEach(s=>runOn(s.host,s.cmd,false));
   c.sol.forEach(s=>runOn(s.host,s.cmd,false));
-  state.term='workstation';renderPrompt();renderLog();renderAll();resetPlayer();
+  state.term='op-station';renderPrompt();renderLog();renderAll();resetPlayer();
 });
 $('#ch-results').addEventListener('click',e=>{const li=e.target.closest('li');if(li)replayCheck(+li.dataset.k);});
 $('#ch-results').addEventListener('keydown',e=>{if(e.key==='Enter'){const li=e.target.closest('li');if(li)replayCheck(+li.dataset.k);}});
