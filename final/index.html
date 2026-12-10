@@ -239,7 +239,6 @@ dialog::backdrop{background:rgba(10,16,22,.45)}
 .host rect.box{fill:var(--surface);stroke:var(--ink-soft);stroke-width:1.2}
 .node.sel rect.box,.node:focus-visible rect.box{stroke:var(--L);stroke-width:2.5}
 .host .nm{font:600 15px var(--f-display);fill:var(--ink)}
-.host .rl{font:500 10.5px var(--f-mono);fill:var(--muted)}
 .host .ip{font:500 11px var(--f-mono);fill:var(--ink)} .host .ip.sm{font-size:10px}
 .host .sv{font:10px var(--f-mono);fill:var(--muted)}
 .host .os{font:600 9px var(--f-mono);letter-spacing:.1em;fill:var(--muted)}
@@ -426,12 +425,12 @@ dialog::backdrop{background:rgba(10,16,22,.45)}
         <div class="syn">
           <span class="syn-tag L">ssh -L local forward</span>
           <pre>ssh user@ssh_server -L [bind_address:]listen_port:dest_ip:dest_port</pre>
-          <pre class="ex">ssh alex@203.0.113.10 -L 8080:10.0.0.50:8080</pre>
+          <pre class="ex">ssh user@203.0.113.10 -L 8080:10.0.0.50:8080</pre>
         </div>
         <div class="syn">
           <span class="syn-tag R">ssh -R remote forward</span>
           <pre>ssh user@ssh_server -R [bind_address:]listen_port:dest_ip:dest_port</pre>
-          <pre class="ex">ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000</pre>
+          <pre class="ex">ssh user@203.0.113.10 -R 8000:127.0.0.1:3000</pre>
         </div>
         <div class="syn">
           <span class="syn-tag relay">socat · Linux</span>
@@ -500,24 +499,24 @@ const LAYOUTS={
       {id:'corp',name:'Corp internal',cidr:'10.0.0.0/24',x:720,y:70},
       {id:'dmz',name:'DMZ',cidr:'172.16.0.0/24',x:880,y:540}],
     hosts:[
-      {id:'laptop',name:'laptop',role:'student',os:'linux',x:240,y:230,ifaces:[{net:'home',ip:'192.168.1.20'},{net:'inet',ip:''}],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null},
-      {id:'bastion',name:'bastion',role:'jump host',os:'linux',x:560,y:230,ifaces:[{net:'inet',ip:'203.0.113.10'},{net:'corp',ip:'10.0.0.1'}],services:[{port:9090,name:'admin',bind:'lo'}],sshd:{port:22,gp:'no',atf:'yes'}},
-      {id:'appsrv',name:'appsrv',role:'server',os:'linux',x:880,y:230,ifaces:[{net:'corp',ip:'10.0.0.50'}],services:[{port:8080,name:'web UI',bind:'all'},{port:5432,name:'postgres',bind:'all'}],sshd:null},
-      {id:'winrelay',name:'winrelay',role:'jump host',os:'windows',x:720,y:430,ifaces:[{net:'corp',ip:'10.0.0.2'},{net:'dmz',ip:'172.16.0.1'}],services:[],sshd:null},
-      {id:'dmzsrv',name:'dmzsrv',role:'server',os:'linux',x:1040,y:430,ifaces:[{net:'dmz',ip:'172.16.0.50'}],services:[{port:3000,name:'internal app',bind:'all'},{port:9100,name:'metrics',bind:'lo'}],sshd:{port:22,gp:'no',atf:'yes'}}]}},
+      {id:'op-station',name:'op-station',os:'linux',x:240,y:230,ifaces:[{net:'home',ip:'192.168.1.20'},{net:'inet',ip:''}],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null},
+      {id:'bastion',name:'bastion',os:'linux',x:560,y:230,ifaces:[{net:'inet',ip:'203.0.113.10'},{net:'corp',ip:'10.0.0.1'}],services:[{port:9090,name:'admin',bind:'lo'}],sshd:{port:22,gp:'no',atf:'yes'}},
+      {id:'appsrv',name:'appsrv',os:'linux',x:880,y:230,ifaces:[{net:'corp',ip:'10.0.0.50'}],services:[{port:8080,name:'web UI',bind:'all'},{port:5432,name:'postgres',bind:'all'}],sshd:null},
+      {id:'winrelay',name:'winrelay',os:'windows',x:720,y:430,ifaces:[{net:'corp',ip:'10.0.0.2'},{net:'dmz',ip:'172.16.0.1'}],services:[],sshd:null},
+      {id:'dmzsrv',name:'dmzsrv',os:'linux',x:1040,y:430,ifaces:[{net:'dmz',ip:'172.16.0.50'}],services:[{port:3000,name:'internal app',bind:'all'},{port:9100,name:'metrics',bind:'lo'}],sshd:{port:22,gp:'no',atf:'yes'}}]}},
   classic:{name:'Classic: one bastion',topo:{
     networks:[
       {id:'home',name:'Home LAN',cidr:'192.168.1.0/24',x:205,y:70},
       {id:'uplink',name:'Uplink',cidr:'203.0.113.0/24',x:500,y:70},
       {id:'corp',name:'Corp internal',cidr:'10.0.0.0/24',x:795,y:70}],
     hosts:[
-      {id:'coworker',name:'coworker',role:'LAN',os:'linux',x:95,y:230,ifaces:[{net:'home',ip:'192.168.1.30'}],services:[{port:8000,name:'file share',bind:'all'}],sshd:null},
-      {id:'laptop',name:'laptop',role:'student',os:'linux',x:315,y:230,ifaces:[{net:'home',ip:'192.168.1.20'},{net:'uplink',ip:''}],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null},
-      {id:'bastion',name:'bastion',role:'jump host',os:'linux',x:685,y:230,ifaces:[{net:'uplink',ip:'203.0.113.10'},{net:'corp',ip:'10.0.0.1'}],services:[{port:9090,name:'admin',bind:'lo'}],sshd:{port:22,gp:'no',atf:'yes'}},
-      {id:'intranet',name:'intranet',role:'server',os:'linux',x:905,y:230,ifaces:[{net:'corp',ip:'10.0.0.20'}],services:[{port:80,name:'wiki',bind:'all'},{port:5432,name:'postgres',bind:'all'}],sshd:null}]}},
-  blank:{name:'Blank: laptop only',topo:{
+      {id:'coworker',name:'coworker',os:'linux',x:95,y:230,ifaces:[{net:'home',ip:'192.168.1.30'}],services:[{port:8000,name:'file share',bind:'all'}],sshd:null},
+      {id:'op-station',name:'op-station',os:'linux',x:315,y:230,ifaces:[{net:'home',ip:'192.168.1.20'},{net:'uplink',ip:''}],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null},
+      {id:'bastion',name:'bastion',os:'linux',x:685,y:230,ifaces:[{net:'uplink',ip:'203.0.113.10'},{net:'corp',ip:'10.0.0.1'}],services:[{port:9090,name:'admin',bind:'lo'}],sshd:{port:22,gp:'no',atf:'yes'}},
+      {id:'intranet',name:'intranet',os:'linux',x:905,y:230,ifaces:[{net:'corp',ip:'10.0.0.20'}],services:[{port:80,name:'wiki',bind:'all'},{port:5432,name:'postgres',bind:'all'}],sshd:null}]}},
+  blank:{name:'Blank: op-station only',topo:{
     networks:[{id:'home',name:'Home LAN',cidr:'192.168.1.0/24',x:320,y:70}],
-    hosts:[{id:'laptop',name:'laptop',role:'student',os:'linux',x:320,y:230,ifaces:[{net:'home',ip:'192.168.1.20'}],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null}]}}
+    hosts:[{id:'op-station',name:'op-station',os:'linux',x:320,y:230,ifaces:[{net:'home',ip:'192.168.1.20'}],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null}]}}
 };
 
 /* ---------- topology queries ---------- */
@@ -592,14 +591,14 @@ const toPort=s=>/^\d+$/.test(String(s))&&+s>=1&&+s<=65535?+s:0;
 
 /* ---------- state ---------- */
 // Everything that runs gets one job number (#N): SSH sessions and redirectors alike.
-const state={mode:'sandbox',ch:0,sessions:[],reds:[],fifos:{},sel:null,term:'laptop',cfgHost:null,sandbox:null};
+const state={mode:'sandbox',ch:0,sessions:[],reds:[],fifos:{},sel:null,term:'op-station',cfgHost:null,sandbox:null};
 let nextId=1;
 const sess=id=>state.sessions.find(s=>s.id===id);
 const redById=id=>state.reds.find(r=>r.id===id);
 const liveSessions=()=>state.sessions.filter(s=>s.conn);
 const liveTunnels=()=>liveSessions().flatMap(s=>s.tunnels.filter(t=>t.ok));
 const fifosOf=host=>state.fifos[host]||(state.fifos[host]=new Set());
-const userOf=host=>host==='laptop'?'alex':isWin(host)?'Administrator':'ops';
+const userOf=host=>host==='op-station'?'user':isWin(host)?'Administrator':'ops';
 const TOOLNAME={socat:'socat',ncat:'ncat',ncpipe:'nc',netsh:'netsh portproxy'};
 const toolName=t=>TOOLNAME[t]||t;
 const TOOLOS={socat:'linux',ncat:'linux',ncpipe:'linux',netsh:'windows'};
@@ -1273,7 +1272,6 @@ function renderDiagram(){
     el('rect',{x:h.x-HW,y:h.y-HH,width:HW*2,height:HH*2,rx:7,class:'box'},hg);
     const t=el('text',{x:h.x,y:h.y-22,'text-anchor':'middle'},hg);
     const a=el('tspan',{class:'nm'},t);a.textContent=cut(h.name,16);
-    if(h.role){const b=el('tspan',{class:'rl',dx:6},t);b.textContent=cut(h.role,14);}
     const [ips,s1,s2]=hostLines(h);
     tx(hg,h.x,h.y-3,ips,ips.length>26?'ip sm':'ip');
     if(s1)tx(hg,h.x,h.y+14,s1,'sv');
@@ -1418,7 +1416,7 @@ function renderLog(){
   b.scrollTop=b.scrollHeight;
 }
 function renderPrompt(){
-  if(!H(state.term)) state.term='laptop';
+  if(!H(state.term)) state.term='op-station';
   const h=H(state.term),win=h.os==='windows';
   $('#prompt').textContent=promptStr(h.id);
   $('#prompt').className='prompt'+(win?' win':'');
@@ -1428,7 +1426,7 @@ function renderPrompt(){
 // Run a command line as if typed on `host`. `a; b` runs both.
 function runOn(host,raw){
   raw=String(raw).trim();if(!raw) return;
-  if(!H(host)) host='laptop';
+  if(!H(host)) host='op-station';
   state.term=host;renderPrompt();
   resetPlayer();pendingPlay=null;
   pushLog({c:'cmd2',p:promptStr(host),t:raw,win:isWin(host)});
@@ -1603,7 +1601,7 @@ function pickDefaultTarget(S){
 }
 function pickRedTarget(r){
   const others=T.hosts.map(h=>h.id).filter(h=>h!==r.host&&canReach(h,r.host,r.scope));
-  const f=r.scope==='lo'||!others.length?r.host:(others.find(h=>h!=='laptop')&&r.host==='laptop'?others[0]:others.find(h=>h==='laptop')||others[0]);
+  const f=r.scope==='lo'||!others.length?r.host:(others.find(h=>h!=='op-station')&&r.host==='op-station'?others[0]:others.find(h=>h==='op-station')||others[0]);
   setSender(f);setTarget(`${addrFor(f,r.host,r.scope,false)}:${r.lport}`);
 }
 
@@ -1690,7 +1688,7 @@ function sanitize(o){
   if(nets.length>40||hosts.length>40) throw 'Maps can have at most 40 hosts and 40 networks.';
   const str=(v,n)=>typeof v==='string'?v.trim().slice(0,n):'';
   const num=(v,d)=>Number.isFinite(+v)&&v!==null&&v!==''?Math.max(-3000,Math.min(5000,Math.round(+v))):d;
-  const ids=new Set(['laptop']);
+  const ids=new Set(['op-station']);
   const fresh=(s,p)=>{const id=typeof s==='string'&&/^[A-Za-z0-9_-]{1,32}$/.test(s)&&!ids.has(s)?s:p+uid();ids.add(id);return id;};
   const netMap={},networks=[];
   nets.forEach((n,i)=>{
@@ -1699,14 +1697,14 @@ function sanitize(o){
     const id=fresh(n.id,'n');netMap[n.id]=id;
     networks.push({id,name:str(n.name,32)||`Network ${i+1}`,cidr:normCidr(p),x:num(n.x,200+i*220),y:num(n.y,70)});
   });
-  let li=hosts.findIndex(h=>h&&h.id==='laptop');
-  if(li<0) li=hosts.findIndex(h=>h&&typeof h.name==='string'&&h.name.toLowerCase()==='laptop');
+  let li=hosts.findIndex(h=>h&&(h.id==='op-station'||h.id==='laptop'));
+  if(li<0) li=hosts.findIndex(h=>h&&typeof h.name==='string'&&['op-station','laptop'].includes(h.name.toLowerCase()));
   const names=new Set(),outH=[];
   hosts.forEach((h,i)=>{
     if(!h||typeof h!=='object') throw `Host ${i+1} isn't an object.`;
-    const me=i===li,id=me?'laptop':fresh(h.id,'h');
-    let name=me?'laptop':(str(h.name,24).replace(/[^A-Za-z0-9.-]/g,'-')||'host');
-    if(!me){let k=2,base=name;while(names.has(name.toLowerCase())||name.toLowerCase()==='laptop')name=`${base}-${k++}`;}
+    const me=i===li,id=me?'op-station':fresh(h.id,'h');
+    let name=me?'op-station':(str(h.name,24).replace(/[^A-Za-z0-9.-]/g,'-')||'host');
+    if(!me){let k=2,base=name;while(names.has(name.toLowerCase())||name.toLowerCase()==='op-station')name=`${base}-${k++}`;}
     names.add(name.toLowerCase());
     const seenNet=new Set(),ifaces=[];
     (Array.isArray(h.ifaces)?h.ifaces:[]).slice(0,8).forEach(f=>{
@@ -1725,9 +1723,9 @@ function sanitize(o){
       const sp=toPort(h.sshd.port)||22;
       if(!seenPort.has(sp)) sshd={port:sp,gp:GP.includes(h.sshd.gp)?h.sshd.gp:'no',atf:ATF.includes(h.sshd.atf)?h.sshd.atf:'yes'};
     }
-    outH.push({id,name,role:str(h.role,16),os:!me&&h.os==='windows'?'windows':'linux',x:num(h.x,120+i*220),y:num(h.y,230),ifaces,services:svcs,sshd});
+    outH.push({id,name,os:!me&&h.os==='windows'?'windows':'linux',x:num(h.x,120+i*220),y:num(h.y,230),ifaces,services:svcs,sshd});
   });
-  if(li<0) outH.unshift({id:'laptop',name:'laptop',role:'student',os:'linux',x:120,y:230,ifaces:[],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null});
+  if(li<0) outH.unshift({id:'op-station',name:'op-station',os:'linux',x:120,y:230,ifaces:[],services:[{port:3000,name:'dev app',bind:'lo'}],sshd:null});
   return {networks,hosts:outH};
 }
 function loadSandbox(){
@@ -1735,12 +1733,12 @@ function loadSandbox(){
   return clone(LAYOUTS.final.topo);
 }
 function replaceSandbox(topo,what){
-  state.sandbox=topo;T=topo;state.sel=null;state.term='laptop';
+  state.sandbox=topo;T=topo;state.sel=null;state.term='op-station';
   saveSandbox();
   stopAll();
   pushLog({c:'dim',t:`# ${what}: ${topo.hosts.length} hosts, ${topo.networks.length} networks. Everything that was running has stopped.`});
   $('#cmd').value='';
-  resetPlayer();renderPrompt();renderLog();renderAll();renderInspector();setSender('laptop');
+  resetPlayer();renderPrompt();renderLog();renderAll();renderInspector();setSender('op-station');
 }
 const dlg=$('#io-dlg');let ioMode='export';
 function openIO(mode){
@@ -1806,8 +1804,8 @@ function addHost(netId){
   if(T.hosts.length>=40) return;
   let k=1;while(T.hosts.some(h=>h.name==='server'+k))k++;
   const n=netId&&N(netId);
-  const p=n?findSpot(n.x,n.y+170):findSpot(H('laptop').x+230,H('laptop').y);
-  const h={id:'h'+uid(),name:'server'+k,role:'server',os:'linux',x:p.x,y:p.y,ifaces:[],services:[{port:80,name:'web',bind:'all'}],sshd:null};
+  const p=n?findSpot(n.x,n.y+170):findSpot(H('op-station').x+230,H('op-station').y);
+  const h={id:'h'+uid(),name:'server'+k,os:'linux',x:p.x,y:p.y,ifaces:[],services:[{port:80,name:'web',bind:'all'}],sshd:null};
   T.hosts.push(h);
   if(n) h.ifaces.push({net:n.id,ip:nextIP(n.id)});
   state.sel=h.id;topoChanged();renderInspector();
@@ -1818,7 +1816,7 @@ function addNet(){
   while(used.has(`10.${k}.0.0/24`))k++;
   let j=1;while(T.networks.some(n=>n.name==='Network '+j))j++;
   const y=T.networks.length?Math.min(...T.networks.map(n=>n.y)):70;
-  const p=findSpot(T.networks.length?Math.max(...T.networks.map(n=>n.x))+220:H('laptop').x,y);
+  const p=findSpot(T.networks.length?Math.max(...T.networks.map(n=>n.x))+220:H('op-station').x,y);
   const n={id:'n'+uid(),name:'Network '+j,cidr:`10.${k}.0.0/24`,x:p.x,y:p.y};
   T.networks.push(n);state.sel=n.id;topoChanged();renderInspector();
 }
@@ -1829,12 +1827,12 @@ function stopOnHost(id,pred,why){
   if(ss.length||rs.length){pushLog({c:'dim',t:`# ${why}: stopped #${[...ss,...rs].sort((a,b)=>a-b).join(', #')}`});stopItems(ss,rs,true);renderLog();}
 }
 function deleteSel(){
-  const id=state.sel;if(!id||id==='laptop') return;
+  const id=state.sel;if(!id||id==='op-station') return;
   if(H(id)){
     stopOnHost(id,null,`${nm(id)} was deleted`);
     delete state.fifos[id];
     T.hosts=T.hosts.filter(h=>h.id!==id);
-    if(state.term===id){state.term='laptop';renderPrompt();}
+    if(state.term===id){state.term='op-station';renderPrompt();}
   }
   else {T.networks=T.networks.filter(n=>n.id!==id);T.hosts.forEach(h=>h.ifaces=h.ifaces.filter(i=>i.net!==id));}
   if(state.mode==='sandbox') state.sandbox=T;
@@ -1851,11 +1849,11 @@ let inspMsg='';
 function renderInspector(){
   if(state.mode!=='sandbox') return;
   const b=$('#insp'),title=$('#insp-title'),id=state.sel,h=id&&H(id),n=id&&!h&&N(id);
-  $('#del-node').disabled=!((h&&id!=='laptop')||n);
+  $('#del-node').disabled=!((h&&id!=='op-station')||n);
   const msg=inspMsg?`<p class="msg" role="alert">${esc(inspMsg)}</p>`:'';inspMsg='';
   if(!h&&!n){
     title.textContent='Edit the network';
-    b.innerHTML=`${msg}<p class="hintline">Click a host to open its terminal and edit it, or click a network to edit it. Drag either to move it. Use <b>+ Host</b> and <b>+ Network</b> above the diagram to add more.</p><p class="me-note">The laptop is your station. It's always here.</p>`;
+    b.innerHTML=`${msg}<p class="hintline">Click a host to open its terminal and edit it, or click a network to edit it. Drag either to move it. Use <b>+ Host</b> and <b>+ Network</b> above the diagram to add more.</p><p class="me-note">The op-station is your station. It's always here.</p>`;
     return;
   }
   if(n){
@@ -1867,15 +1865,14 @@ function renderInspector(){
       <div class="btnrow"><button class="tool" id="f-addhere" data-act="add-host-here" type="button">+ Host on this network</button><button class="tool danger" id="f-delnet" data-act="del" type="button">Delete network</button></div>`;
     return;
   }
-  const me=h.id==='laptop';
-  title.textContent=me?'Your laptop':'Host';
+  const me=h.id==='op-station';
+  title.textContent=me?'Your op-station':'Host';
   const netOpts=sel=>T.networks.map(x=>`<option value="${esc(x.id)}"${x.id===sel?' selected':''}>${esc(x.name)} · ${esc(x.cidr)}</option>`).join('');
   const ifs=h.ifaces.map((f,k)=>{const w=ipWarn(h,f);return `<div class="irow"><select id="if-net-${k}" data-f="ifnet" data-i="${k}" aria-label="Network">${netOpts(f.net)}</select><input class="txt" id="if-ip-${k}" data-f="ifip" data-i="${k}" value="${esc(f.ip)}" placeholder="no address (NAT)" aria-label="IP address" spellcheck="false"><button class="rm" id="if-rm-${k}" type="button" data-act="rm-if" data-i="${k}" aria-label="Remove this interface">×</button></div>${w?`<p class="warn">${esc(w)}</p>`:''}`;}).join('');
   const svs=h.services.map((s,k)=>`<div class="srow"><input class="txt" id="sv-port-${k}" data-f="svport" data-i="${k}" value="${s.port}" inputmode="numeric" aria-label="Port"><input class="txt" id="sv-name-${k}" data-f="svname" data-i="${k}" value="${esc(s.name)}" maxlength="24" aria-label="Service name"><select id="sv-bind-${k}" data-f="svbind" data-i="${k}" aria-label="Listens on"><option value="all"${s.bind==='all'?' selected':''}>0.0.0.0</option><option value="lo"${s.bind==='lo'?' selected':''}>127.0.0.1</option></select><button class="rm" id="sv-rm-${k}" type="button" data-act="rm-svc" data-i="${k}" aria-label="Remove this service">×</button></div>`).join('');
   b.innerHTML=`${msg}
     ${me?'<p class="me-note">Your station. It can\'t be deleted or renamed, and it runs Linux.</p>':''}
-    <div class="row2"><label class="field">Name<input class="txt" id="f-name" data-f="name" value="${esc(h.name)}" maxlength="24" ${me?'readonly':''}></label>
-    <label class="field">Label<input class="txt" id="f-role" data-f="role" value="${esc(h.role)}" maxlength="16"></label></div>
+    <label class="field">Name<input class="txt" id="f-name" data-f="name" value="${esc(h.name)}" maxlength="24" ${me?'readonly':''}></label>
     ${me?'':`<label class="field">Operating system<select id="f-os" data-f="os"><option value="linux"${h.os!=='windows'?' selected':''}>Linux: ssh, socat, ncat, nc</option><option value="windows"${h.os==='windows'?' selected':''}>Windows: ssh, netsh portproxy</option></select></label>`}
     <label class="chk"><input type="checkbox" id="f-sshd" data-f="sshd" ${h.sshd?'checked':''}> Runs an SSH server</label>
     ${h.sshd?`<label class="field">SSH port<input class="txt" id="f-sshport" data-f="sshport" value="${h.sshd.port}" inputmode="numeric"></label>`:''}
@@ -1892,12 +1889,11 @@ function editField(f,inp){
     case 'name':{
       const s=v.replace(/[^A-Za-z0-9.-]/g,'-').slice(0,24);
       if(!s) inspMsg='A host needs a name.';
-      else if(s.toLowerCase()==='laptop'||T.hosts.some(x=>x!==h&&x.name.toLowerCase()===s.toLowerCase())) inspMsg=`Another host is already called ${s}.`;
+      else if(s.toLowerCase()==='op-station'||T.hosts.some(x=>x!==h&&x.name.toLowerCase()===s.toLowerCase())) inspMsg=`Another host is already called ${s}.`;
       else {h.name=s;renderPrompt();}
       break;}
-    case 'role': h.role=v.slice(0,16);break;
     case 'os':{
-      if(h.id==='laptop') break;
+      if(h.id==='op-station') break;
       h.os=v==='windows'?'windows':'linux';
       stopOnHost(h.id,x=>x.red&&TOOLOS[x.red.tool]!==h.os,`${h.name} now runs ${h.os==='windows'?'Windows':'Linux'}`);
       delete state.fifos[h.id];renderPrompt();
@@ -1992,19 +1988,19 @@ $('#import-btn').addEventListener('click',()=>openIO('import'));
 
 /* ---------- examples (written for the Final layout) ---------- */
 const EXAMPLES=[
-  ['laptop','ssh -L: appsrv web UI on 127.0.0.1:8080','ssh alex@203.0.113.10 -L 8080:10.0.0.50:8080'],
-  ['laptop','ssh -R: dev app on bastion 127.0.0.1:8000','ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000'],
+  ['op-station','ssh -L: appsrv web UI on 127.0.0.1:8080','ssh user@203.0.113.10 -L 8080:10.0.0.50:8080'],
+  ['op-station','ssh -R: dev app on bastion 127.0.0.1:8000','ssh user@203.0.113.10 -R 8000:127.0.0.1:3000'],
   ['bastion','socat: web UI on 203.0.113.10:8080','socat TCP-LISTEN:8080 TCP:10.0.0.50:8080'],
-  ['bastion','socat: loopback only (can the laptop use it?)','socat TCP-LISTEN:8081,bind=127.0.0.1 TCP:10.0.0.50:8080'],
+  ['bastion','socat: loopback only (can the op-station use it?)','socat TCP-LISTEN:8081,bind=127.0.0.1 TCP:10.0.0.50:8080'],
   ['bastion','ncat: postgres on 203.0.113.10:5432','ncat -l 5432 --sh-exec "ncat 10.0.0.50 5432"'],
   ['bastion','nc + named pipe: two-way relay','mkfifo /tmp/relay; nc -l 15432 < /tmp/relay | nc 10.0.0.50 5432 > /tmp/relay'],
   ['bastion','nc pipe without a fifo: forward only (the trap)','nc -l 15433 | nc 10.0.0.50 5432'],
-  ['laptop','chain: ssh -L into a socat on the bastion','ssh alex@203.0.113.10 -L 15432:127.0.0.1:15432'],
+  ['op-station','chain: ssh -L into a socat on the bastion','ssh user@203.0.113.10 -L 15432:127.0.0.1:15432'],
   ['winrelay','netsh: DMZ app on 10.0.0.2:3000','netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50'],
   ['bastion','chain: socat into winrelay\'s portproxy','socat TCP-LISTEN:3000 TCP:10.0.0.2:3000'],
   ['winrelay','netsh: list the rules','netsh interface portproxy show all'],
   ['winrelay','test a port','Test-NetConnection 172.16.0.50 -Port 3000'],
-  ['laptop','test a port','nc -zv 203.0.113.10 3000']
+  ['op-station','test a port','nc -zv 203.0.113.10 3000']
 ];
 const ex=$('#examples');
 ex.innerHTML='<option value="">Load an example…</option>'+EXAMPLES.map((x,i)=>`<option value="${i}">${esc(x[0])} · ${esc(x[1])}</option>`).join('');
@@ -2021,37 +2017,37 @@ ex.addEventListener('change',()=>{
 const TAGS={L:['L','ssh + netsh'],relay:['relay','socat ×2'],nc:['relay','ssh + nc'],C:['C','chain'],R:['R','-R chain'],P:['P','pivot']};
 const CH=[
   {t:'L',title:'Through the Windows door',
-   goal:'From the laptop, <code>http://127.0.0.1:3001</code> should open the internal app on dmzsrv (172.16.0.50:3000). The bastion can\'t reach the DMZ. Only winrelay can, and it has no SSH server.',
-   tests:[{from:'laptop',addr:'127.0.0.1',port:3001,e:{host:'dmzsrv',port:3000}}],
+   goal:'From the op-station, <code>http://127.0.0.1:3001</code> should open the internal app on dmzsrv (172.16.0.50:3000). The bastion can\'t reach the DMZ. Only winrelay can, and it has no SSH server.',
+   tests:[{from:'op-station',addr:'127.0.0.1',port:3001,e:{host:'dmzsrv',port:3000}}],
    hint:'Give winrelay a portproxy into the DMZ first. Then point an ssh -L through the bastion at winrelay\'s corp address (10.0.0.2).',
-   sol:'On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50</code><br>On the <code>laptop</code>: <code>ssh alex@203.0.113.10 -L 3001:10.0.0.2:3000</code><br>The packet is encrypted only between the laptop and the bastion. The bastion → winrelay → dmzsrv hops are plain TCP.',
-   solSteps:[['winrelay','netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50'],['laptop','ssh alex@203.0.113.10 -L 3001:10.0.0.2:3000']]},
+   sol:'On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50</code><br>On the <code>op-station</code>: <code>ssh user@203.0.113.10 -L 3001:10.0.0.2:3000</code><br>The packet is encrypted only between the op-station and the bastion. The bastion → winrelay → dmzsrv hops are plain TCP.',
+   solSteps:[['winrelay','netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50'],['op-station','ssh user@203.0.113.10 -L 3001:10.0.0.2:3000']]},
   {t:'relay',title:'Shell beats policy',
-   goal:'The bastion\'s admin set <code>AllowTcpForwarding no</code>, so ssh -L and -R are refused. You still have a shell on the bastion. Make the web UI on appsrv (10.0.0.50:8080) open at <code>http://127.0.0.1:8080</code> on the laptop. Leave sshd_config as it is.',
+   goal:'The bastion\'s admin set <code>AllowTcpForwarding no</code>, so ssh -L and -R are refused. You still have a shell on the bastion. Make the web UI on appsrv (10.0.0.50:8080) open at <code>http://127.0.0.1:8080</code> on the op-station. Leave sshd_config as it is.',
    cfg:{bastion:{atf:'no'}},
-   tests:[{from:'laptop',addr:'127.0.0.1',port:8080,e:{host:'appsrv',port:8080}},{cfg:['bastion','atf','no'],label:'bastion AllowTcpForwarding stays no'}],
-   hint:'socat doesn\'t ask sshd for permission. Relay on the bastion, then relay again on the laptop so that 127.0.0.1:8080 works.',
-   sol:'On <code>bastion</code>: <code>socat TCP-LISTEN:8080 TCP:10.0.0.50:8080</code><br>On the <code>laptop</code>: <code>socat TCP-LISTEN:8080,bind=127.0.0.1 TCP:203.0.113.10:8080</code><br>AllowTcpForwarding only governs sshd. A user with a shell can still relay ports, but now the web UI crosses the Internet in plaintext.',
-   solSteps:[['bastion','socat TCP-LISTEN:8080 TCP:10.0.0.50:8080'],['laptop','socat TCP-LISTEN:8080,bind=127.0.0.1 TCP:203.0.113.10:8080']]},
+   tests:[{from:'op-station',addr:'127.0.0.1',port:8080,e:{host:'appsrv',port:8080}},{cfg:['bastion','atf','no'],label:'bastion AllowTcpForwarding stays no'}],
+   hint:'socat doesn\'t ask sshd for permission. Relay on the bastion, then relay again on the op-station so that 127.0.0.1:8080 works.',
+   sol:'On <code>bastion</code>: <code>socat TCP-LISTEN:8080 TCP:10.0.0.50:8080</code><br>On the <code>op-station</code>: <code>socat TCP-LISTEN:8080,bind=127.0.0.1 TCP:203.0.113.10:8080</code><br>AllowTcpForwarding only governs sshd. A user with a shell can still relay ports, but now the web UI crosses the Internet in plaintext.',
+   solSteps:[['bastion','socat TCP-LISTEN:8080 TCP:10.0.0.50:8080'],['op-station','socat TCP-LISTEN:8080,bind=127.0.0.1 TCP:203.0.113.10:8080']]},
   {t:'nc',title:'Fix the stall',
-   goal:'The laptop\'s <code>127.0.0.1:5432</code> forwards through SSH into an nc relay on the bastion (port 15432), which forwards to postgres on appsrv. Connections hang. Fix the relay on the bastion so postgres answers.',
-   preset:[['bastion','nc -l 15432 | nc 10.0.0.50 5432'],['laptop','ssh alex@203.0.113.10 -L 5432:127.0.0.1:15432']],
-   tests:[{from:'laptop',addr:'127.0.0.1',port:5432,e:{host:'appsrv',port:5432}}],
+   goal:'The op-station\'s <code>127.0.0.1:5432</code> forwards through SSH into an nc relay on the bastion (port 15432), which forwards to postgres on appsrv. Connections hang. Fix the relay on the bastion so postgres answers.',
+   preset:[['bastion','nc -l 15432 | nc 10.0.0.50 5432'],['op-station','ssh user@203.0.113.10 -L 5432:127.0.0.1:15432']],
+   tests:[{from:'op-station',addr:'127.0.0.1',port:5432,e:{host:'appsrv',port:5432}}],
    hint:'A shell pipe carries data one way. Stop the relay (kill %1 on the bastion), then rebuild it with a named pipe for the replies, or use socat.',
    sol:'On <code>bastion</code>: <code>kill %1</code>, then <code>mkfifo /tmp/relay</code> and <code>nc -l 15432 &lt; /tmp/relay | nc 10.0.0.50 5432 &gt; /tmp/relay</code>. <code>socat TCP-LISTEN:15432 TCP:10.0.0.50:5432</code> also works. The SSH session doesn\'t need to change.',
-   solSteps:[['laptop','ssh alex@203.0.113.10 -L 5432:127.0.0.1:15432'],['bastion','mkfifo /tmp/relay'],['bastion','nc -l 15432 < /tmp/relay | nc 10.0.0.50 5432 > /tmp/relay']]},
+   solSteps:[['op-station','ssh user@203.0.113.10 -L 5432:127.0.0.1:15432'],['bastion','mkfifo /tmp/relay'],['bastion','nc -l 15432 < /tmp/relay | nc 10.0.0.50 5432 > /tmp/relay']]},
   {t:'C',title:'SSH through a portproxy',
-   goal:'dmzsrv\'s metrics service listens only on its own <code>127.0.0.1:9100</code>. Reach it at <code>127.0.0.1:9100</code> on the laptop. dmzsrv runs sshd, but only winrelay can reach it, and only the bastion can reach winrelay.',
-   tests:[{from:'laptop',addr:'127.0.0.1',port:9100,e:{host:'dmzsrv',port:9100}}],
+   goal:'dmzsrv\'s metrics service listens only on its own <code>127.0.0.1:9100</code>. Reach it at <code>127.0.0.1:9100</code> on the op-station. dmzsrv runs sshd, but only winrelay can reach it, and only the bastion can reach winrelay.',
+   tests:[{from:'op-station',addr:'127.0.0.1',port:9100,e:{host:'dmzsrv',port:9100}}],
    hint:'A loopback-only service needs an SSH session that ends on dmzsrv itself. Build a path to dmzsrv:22 first (a portproxy on winrelay, then a -L through the bastion), then run a second ssh through it.',
-   sol:'On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenport=2222 connectport=22 connectaddress=172.16.0.50</code><br>On the <code>laptop</code>: <code>ssh alex@203.0.113.10 -L 2222:10.0.0.2:2222</code><br>Then: <code>ssh -p 2222 root@127.0.0.1 -L 9100:127.0.0.1:9100</code><br>The second session\'s SSH traffic travels inside the first, then through the portproxy.',
-   solSteps:[['winrelay','netsh interface portproxy add v4tov4 listenport=2222 connectport=22 connectaddress=172.16.0.50'],['laptop','ssh alex@203.0.113.10 -L 2222:10.0.0.2:2222'],['laptop','ssh -p 2222 root@127.0.0.1 -L 9100:127.0.0.1:9100']]},
+   sol:'On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenport=2222 connectport=22 connectaddress=172.16.0.50</code><br>On the <code>op-station</code>: <code>ssh user@203.0.113.10 -L 2222:10.0.0.2:2222</code><br>Then: <code>ssh -p 2222 root@127.0.0.1 -L 9100:127.0.0.1:9100</code><br>The second session\'s SSH traffic travels inside the first, then through the portproxy.',
+   solSteps:[['winrelay','netsh interface portproxy add v4tov4 listenport=2222 connectport=22 connectaddress=172.16.0.50'],['op-station','ssh user@203.0.113.10 -L 2222:10.0.0.2:2222'],['op-station','ssh -p 2222 root@127.0.0.1 -L 9100:127.0.0.1:9100']]},
   {t:'R',title:'Call home from the DMZ',
-   goal:'dmzsrv must reach your laptop\'s dev app (127.0.0.1:3000) at <code>172.16.0.1:8000</code> on winrelay. Nothing can connect in to the laptop, and the bastion\'s <code>GatewayPorts</code> must stay <code>no</code>.',
-   tests:[{from:'dmzsrv',addr:'172.16.0.1',port:8000,e:{host:'laptop',port:3000}},{cfg:['bastion','gp','no'],label:'bastion GatewayPorts stays no'}],
+   goal:'dmzsrv must reach your op-station\'s dev app (127.0.0.1:3000) at <code>172.16.0.1:8000</code> on winrelay. Nothing can connect in to the op-station, and the bastion\'s <code>GatewayPorts</code> must stay <code>no</code>.',
+   tests:[{from:'dmzsrv',addr:'172.16.0.1',port:8000,e:{host:'op-station',port:3000}},{cfg:['bastion','gp','no'],label:'bastion GatewayPorts stays no'}],
    hint:'An ssh -R gets the dev app onto the bastion, but only on its 127.0.0.1. Relay that onto the bastion\'s corp address with socat, then have winrelay forward the DMZ side to it.',
-   sol:'On the <code>laptop</code>: <code>ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000</code><br>On <code>bastion</code>: <code>socat TCP-LISTEN:8001,bind=10.0.0.1 TCP:127.0.0.1:8000</code><br>On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenaddress=172.16.0.1 listenport=8000 connectaddress=10.0.0.1 connectport=8001</code>',
-   solSteps:[['laptop','ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000'],['bastion','socat TCP-LISTEN:8001,bind=10.0.0.1 TCP:127.0.0.1:8000'],['winrelay','netsh interface portproxy add v4tov4 listenaddress=172.16.0.1 listenport=8000 connectaddress=10.0.0.1 connectport=8001']]},
+   sol:'On the <code>op-station</code>: <code>ssh user@203.0.113.10 -R 8000:127.0.0.1:3000</code><br>On <code>bastion</code>: <code>socat TCP-LISTEN:8001,bind=10.0.0.1 TCP:127.0.0.1:8000</code><br>On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenaddress=172.16.0.1 listenport=8000 connectaddress=10.0.0.1 connectport=8001</code>',
+   solSteps:[['op-station','ssh user@203.0.113.10 -R 8000:127.0.0.1:3000'],['bastion','socat TCP-LISTEN:8001,bind=10.0.0.1 TCP:127.0.0.1:8000'],['winrelay','netsh interface portproxy add v4tov4 listenaddress=172.16.0.1 listenport=8000 connectaddress=10.0.0.1 connectport=8001']]},
   {t:'P',title:'Pivot from the pivot',
    goal:'appsrv needs dmzsrv\'s metrics (127.0.0.1:9100 on dmzsrv) at <code>10.0.0.2:9100</code> on winrelay. A portproxy alone can\'t reach a loopback-only service. Run the SSH client on winrelay itself.',
    tests:[{from:'appsrv',addr:'10.0.0.2',port:9100,e:{host:'dmzsrv',port:9100}}],
@@ -2088,8 +2084,8 @@ function openChallenge(i){
   renderChList();
   stopAll();logLines=[];resetPlayer();
   (c.preset||[]).forEach(([h,cmd])=>runOn(h,cmd));
-  state.term='laptop';renderPrompt();
-  renderLog();renderAll();setSender('laptop');
+  state.term='op-station';renderPrompt();
+  renderLog();renderAll();setSender('op-station');
   if(c.preset) pickDefaultTarget(state.sessions[state.sessions.length-1]);
 }
 let lastChecks=[];
@@ -2140,7 +2136,7 @@ function setMode(m){
     ?'Click a host to open its terminal (outlined, marked $_) and edit it. Drag hosts and networks to move them.'
     :'Click a host to open its terminal (outlined, marked $_). Each host runs the tools its OS has.';
   if(m==='challenges') openChallenge(state.ch);
-  else {T=state.sandbox;state.sel=null;state.term='laptop';$('#cmd').value='';stopAll();logLines=[];resetPlayer();renderPrompt();renderLog();renderAll();renderInspector();setSender('laptop');}
+  else {T=state.sandbox;state.sel=null;state.term='op-station';$('#cmd').value='';stopAll();logLines=[];resetPlayer();renderPrompt();renderLog();renderAll();renderInspector();setSender('op-station');}
 }
 $('#tab-sandbox').addEventListener('click',()=>{if(state.mode!=='sandbox')setMode('sandbox');});
 $('#tab-challenges').addEventListener('click',()=>{if(state.mode!=='challenges')setMode('challenges');});

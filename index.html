@@ -171,7 +171,6 @@ summary{cursor:pointer;color:var(--muted);font-weight:600}
 .nat text{font:600 10.5px var(--f-mono);fill:var(--muted)}
 .host rect{fill:var(--surface);stroke:var(--ink-soft);stroke-width:1.2}
 .host .nm{font:600 15px var(--f-display);fill:var(--ink)}
-.host .rl{font:500 10.5px var(--f-mono);fill:var(--muted)}
 .host .ip{font:500 11px var(--f-mono);fill:var(--ink)} .host .ip.sm{font-size:10px}
 .host .sv{font:10px var(--f-mono);fill:var(--muted)}
 .tube-o{stroke:var(--tunnel);stroke-opacity:.16;stroke-width:24;fill:none;stroke-linecap:butt}
@@ -242,11 +241,11 @@ summary{cursor:pointer;color:var(--muted);font-weight:600}
     </div>
   </header>
 
-  <section class="term" aria-label="Terminal on laptop">
-    <div class="term-bar"><span>laptop — bash</span><button type="button" id="clear-log">clear</button></div>
+  <section class="term" aria-label="Terminal on op-station">
+    <div class="term-bar"><span>op-station — bash</span><button type="button" id="clear-log">clear</button></div>
     <div class="term-log" id="log" aria-live="polite"></div>
     <form class="term-line" id="cmd-form">
-      <label class="prompt" for="cmd">alex@laptop:~$</label>
+      <label class="prompt" for="cmd">user@op-station:~$</label>
       <input id="cmd" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="">
       <button class="run" type="submit">Run</button>
     </form>
@@ -255,7 +254,7 @@ summary{cursor:pointer;color:var(--muted);font-weight:600}
   <div class="main">
     <section class="stage" aria-label="Network diagram">
       <div class="diagram-wrap">
-        <svg id="net" viewBox="0 0 1000 340" role="img" aria-label="Network in a line: coworker, laptop, bastion, intranet server. Each host reaches only its neighbours.">
+        <svg id="net" viewBox="0 0 1000 340" role="img" aria-label="Network in a line: coworker, op-station, bastion, intranet server. Each host reaches only its neighbours.">
           <defs>
             <marker id="ah" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0 L10 5 L0 10 z"/></marker>
             <marker id="m-in" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path class="mk-in" d="M0 0 L10 5 L0 10 z"/></marker>
@@ -334,12 +333,12 @@ summary{cursor:pointer;color:var(--muted);font-weight:600}
         <div class="syn">
           <span class="syn-tag L">-L local forward</span>
           <pre>ssh user@ssh_server -L [bind_address:]listen_port:dest_ip:dest_port</pre>
-          <pre class="ex">ssh alex@203.0.113.10 -L 2222:10.0.0.20:22</pre>
+          <pre class="ex">ssh user@203.0.113.10 -L 2222:10.0.0.20:22</pre>
         </div>
         <div class="syn">
           <span class="syn-tag R">-R remote forward</span>
           <pre>ssh user@ssh_server -R [bind_address:]listen_port:dest_ip:dest_port</pre>
-          <pre class="ex">ssh alex@203.0.113.10 -R 9000:127.0.0.1:5000</pre>
+          <pre class="ex">ssh user@203.0.113.10 -R 9000:127.0.0.1:5000</pre>
         </div>
       </div>
     </section>
@@ -356,26 +355,26 @@ function el(tag,a,parent){const e=document.createElementNS(NS,tag);for(const k i
 function tx(parent,x,y,s,cls,anchor){const t=el('text',{x,y,class:cls,'text-anchor':anchor||'middle'},parent);t.textContent=s;return t;}
 
 /* ---------- network model: four hosts in a line ---------- */
-// coworker — laptop — bastion — intranet. Each host can only reach its neighbours.
+// coworker — op-station — bastion — intranet. Each host can only reach its neighbours.
 const HOSTS={
-  coworker:{x:95,role:'LAN',ip:'192.168.1.30',sv:'file share :8000'},
-  laptop:{x:315,role:'ssh client',ip:'192.168.1.20',sv:'dev app 127.0.0.1:3000'},
-  bastion:{x:685,role:'sshd :22',ip:'203.0.113.10 · 10.0.0.1',sv:'admin 127.0.0.1:9090'},
-  intranet:{x:905,role:'server',ip:'10.0.0.20',sv:'wiki :80 · postgres :5432'}
+  coworker:{x:95,ip:'192.168.1.30',sv:'file share :8000'},
+  'op-station':{x:315,ip:'192.168.1.20',sv:'dev app 127.0.0.1:3000'},
+  bastion:{x:685,ip:'203.0.113.10 · 10.0.0.1',sv:'admin 127.0.0.1:9090'},
+  intranet:{x:905,ip:'10.0.0.20',sv:'wiki :80 · postgres :5432'}
 };
-const ORDER=['coworker','laptop','bastion','intranet'];
-const IP={coworker:'192.168.1.30',laptop:'192.168.1.20',bastion:'203.0.113.10',intranet:'10.0.0.20'};
+const ORDER=['coworker','op-station','bastion','intranet'];
+const IP={coworker:'192.168.1.30','op-station':'192.168.1.20',bastion:'203.0.113.10',intranet:'10.0.0.20'};
 const SERVICES={
   coworker:{8000:{name:'file share',bind:'all'}},
-  laptop:{3000:{name:'dev app',bind:'lo'}},
+  'op-station':{3000:{name:'dev app',bind:'lo'}},
   bastion:{22:{name:'sshd',bind:'all'},9090:{name:'admin panel',bind:'lo'}},
   intranet:{80:{name:'wiki (HTTP)',bind:'all'},5432:{name:'PostgreSQL',bind:'all'}}
 };
 const BINDIP={lo:'127.0.0.1',all:'0.0.0.0',lan:'192.168.1.20',public:'203.0.113.10',internal:'10.0.0.1'};
-const IPMAP={'192.168.1.20':['laptop','lan'],'192.168.1.30':['coworker','lan'],'203.0.113.10':['bastion','public'],'10.0.0.1':['bastion','internal'],'10.0.0.20':['intranet','lan']};
+const IPMAP={'192.168.1.20':['op-station','lan'],'192.168.1.30':['coworker','lan'],'203.0.113.10':['bastion','public'],'10.0.0.1':['bastion','internal'],'10.0.0.20':['intranet','lan']};
 const DNS={
-  coworker:{coworker:['coworker','lan'],laptop:['laptop','lan']},
-  laptop:{laptop:['laptop','lan'],coworker:['coworker','lan'],bastion:['bastion','public']},
+  coworker:{coworker:['coworker','lan'],'op-station':['op-station','lan']},
+  'op-station':{'op-station':['op-station','lan'],coworker:['coworker','lan'],bastion:['bastion','public']},
   bastion:{bastion:['bastion','public'],intranet:['intranet','lan'],'intranet.corp.internal':['intranet','lan']},
   intranet:{intranet:['intranet','lan'],bastion:['bastion','internal']}
 };
@@ -426,7 +425,7 @@ function reachFrom(resolver,r){
   if(!r.host) return null;
   if(r.host===resolver) return r.ipIface==='lo'?'lo':'own';
   if(r.host==='bastion'&&r.ipIface==='internal'&&resolver!=='intranet') return null;
-  if(r.host==='bastion'&&r.ipIface==='public'&&resolver!=='laptop') return null;
+  if(r.host==='bastion'&&r.ipIface==='public'&&resolver!=='op-station') return null;
   return netReach(resolver,r.host);
 }
 
@@ -488,7 +487,7 @@ function option(p,c,v){
 }
 
 /* ---------- session simulation ---------- */
-function laptopScope(b){
+function opScope(b){
   if(b===''||b==='*'||b==='0.0.0.0') return 'all';
   if(b==='localhost'||b==='127.0.0.1') return 'lo';
   if(b==='192.168.1.20') return 'lan';
@@ -504,41 +503,41 @@ function bastionScope(b){
 const conflict=(list,port,scope)=>list.some(u=>u.port===port&&(u.scope==='all'||scope==='all'||u.scope===scope));
 
 function simulate(cmd,cfg){
-  const p=parse(cmd),log=[],S={cmd,p,conn:false,tunnels:[],log,user:p.user||'alex'};
+  const p=parse(cmd),log=[],S={cmd,p,conn:false,tunnels:[],log,user:p.user||'user'};
   log.push({c:'cmd',t:cmd});
   if(p.fatal){p.errors.forEach(e=>log.push({c:'err',t:e}));return S;}
   p.warns.forEach(w=>log.push({c:'dim',t:w}));
   if(!p.host){log.push({c:'err',t:USAGE});return S;}
-  const r=resolve(p.host,'laptop');
+  const r=resolve(p.host,'op-station');
   if(r.err){log.push({c:'err',t:'ssh: '+r.err});return S;}
   if(r.host!=='bastion'||r.ipIface!=='public'||p.port!==22){
-    const timeout=!r.host||reachFrom('laptop',r)===null;
+    const timeout=!r.host||reachFrom('op-station',r)===null;
     log.push({c:'err',t:`ssh: connect to host ${r.ip} port ${p.port}: ${timeout?'Connection timed out':'Connection refused'}`});
     if(r.host&&r.host!=='bastion'&&!timeout) log.push({c:'dim',t:`(only the bastion runs sshd in this network)`});
     return S;
   }
   S.conn=true;
   log.push({c:'dim',t:`Authenticated to 203.0.113.10 ([203.0.113.10]:22) using "publickey".`});
-  const used={laptop:[{port:3000,scope:'lo'}],bastion:[{port:22,scope:'all'},{port:9090,scope:'lo'}]};
+  const used={'op-station':[{port:3000,scope:'lo'}],bastion:[{port:22,scope:'all'},{port:9090,scope:'lo'}]};
   const gw=p.flags.has('g')||p.opts.gatewayports==='yes';
   let anyFail=false;
   for(const f of p.fw){
     const t={type:f.type,raw:f.raw,reqBind:f.bind,lport:f.lport,dhost:f.dhost,dport:f.dport,ok:false};
     if(f.type==='L'){
-      t.lhost='laptop';t.far='bastion';
-      const scope=f.bind===null?(gw?'all':'lo'):laptopScope(f.bind);
+      t.lhost='op-station';t.far='bastion';
+      const scope=f.bind===null?(gw?'all':'lo'):opScope(f.bind);
       const shownBind=f.bind===null?(gw?'0.0.0.0':'127.0.0.1'):(f.bind===''||f.bind==='*'?'0.0.0.0':f.bind);
       let why=null;
       if(scope===null) why='Cannot assign requested address';
       else if(f.lport<1024&&!p.sudo) why='Permission denied';
-      else if(conflict(used.laptop,f.lport,scope)) why='Address already in use';
+      else if(conflict(used['op-station'],f.lport,scope)) why='Address already in use';
       if(why){
         log.push({c:'err',t:`bind [${shownBind}]:${f.lport}: ${why}`},{c:'err',t:`channel_setup_fwd_listener_tcpip: cannot listen to port: ${f.lport}`},{c:'err',t:'Could not request local forwarding.'});
-        t.why=why==='Permission denied'?`Ports below 1024 need root on the laptop (sudo)`:why==='Address already in use'?`Port ${f.lport} is already in use on the laptop`:`${f.bind} isn't an address on the laptop`;
+        t.why=why==='Permission denied'?`Ports below 1024 need root on the op-station (sudo)`:why==='Address already in use'?`Port ${f.lport} is already in use on the op-station`:`${f.bind} isn't an address on the op-station`;
         anyFail=true;
-      } else {t.ok=true;t.scope=scope;used.laptop.push({port:f.lport,scope});}
+      } else {t.ok=true;t.scope=scope;used['op-station'].push({port:f.lport,scope});}
     } else {
-      t.lhost='bastion';t.far='laptop';
+      t.lhost='bastion';t.far='op-station';
       let scope=cfg.gp==='no'?'lo':cfg.gp==='yes'?'all':(f.bind===null?'lo':bastionScope(f.bind));
       let why=null;
       if(cfg.atf==='no'||cfg.atf==='local') why=`sshd refuses remote forwarding (AllowTcpForwarding ${cfg.atf})`;
@@ -591,17 +590,17 @@ function connect(from,addr,port){
     steps.push(s1);
     const far=tun.far,ch=chanNo++;
     steps.push({kind:'event',label:tun.type==='L'
-      ?`ssh on laptop accepts it and asks the bastion to open channel ${ch} (direct-tcpip) to ${tun.dhost}:${tun.dport}.`
-      :`sshd on bastion accepts it and opens channel ${ch} (forwarded-tcpip) back to the laptop.`});
+      ?`ssh on op-station accepts it and asks the bastion to open channel ${ch} (direct-tcpip) to ${tun.dhost}:${tun.dport}.`
+      :`sshd on bastion accepts it and opens channel ${ch} (forwarded-tcpip) back to the op-station.`});
     steps.push({kind:'tunnel',dir:tun.type,cx:listenX(tun),label:tun.type==='L'
-      ?`The data crosses laptop → bastion encrypted inside the existing SSH connection.`
-      :`The data crosses bastion → laptop encrypted inside the SSH connection, the opposite way to how it was opened.`});
+      ?`The data crosses op-station → bastion encrypted inside the existing SSH connection.`
+      :`The data crosses bastion → op-station encrypted inside the SSH connection, the opposite way to how it was opened.`});
     if(tun.type==='L'&&(cfg.atf==='no'||cfg.atf==='remote')){
       steps.push({kind:'event',failed:true,label:`sshd on bastion refuses channel ${ch}: AllowTcpForwarding ${cfg.atf}.`});
       out.push(`channel ${ch}: open failed: administratively prohibited: open failed`);
       return res(false,`The bastion refused the channel (AllowTcpForwarding ${cfg.atf})`);
     }
-    const who=far==='bastion'?'sshd on bastion':'ssh on laptop';
+    const who=far==='bastion'?'sshd on bastion':'ssh on op-station';
     const r=resolve(tun.dhost,far);
     if(r.err){
       steps.push({kind:'event',failed:true,label:`${who} decrypts the data but can't resolve "${tun.dhost}".`});
@@ -638,10 +637,10 @@ function connect(from,addr,port){
 
 /* ---------- drawing ---------- */
 const Y=150,HW=90,HH=36,TOP=Y-HH;
-const LX=415,RX=585;   // tunnel ends just outside the laptop and bastion boxes
-const openX=h=>h==='laptop'?LX:RX;
+const LX=415,RX=585;   // tunnel ends just outside the op-station and bastion boxes
+const openX=h=>h==='op-station'?LX:RX;
 // Listener circle: just inside the box when bound to 127.0.0.1 (host-only), just outside otherwise.
-const listenX=t=>t.lhost==='laptop'?(t.scope==='lo'?HOSTS.laptop.x+HW-11:LX):(t.scope==='lo'?HOSTS.bastion.x-HW+11:RX);
+const listenX=t=>t.lhost==='op-station'?(t.scope==='lo'?HOSTS['op-station'].x+HW-11:LX):(t.scope==='lo'?HOSTS.bastion.x-HW+11:RX);
 function edge(a,b){const A=HOSTS[a],B=HOSTS[b];return A.x+(B.x>A.x?HW:-HW);}
 const arc=(sx,sy,ex,ey,peak)=>`M${sx} ${sy} C ${sx} ${peak}, ${ex} ${peak}, ${ex} ${ey}`;
 function routeD(a,b){
@@ -658,11 +657,11 @@ function ingressD(from,lhost,cx){
 }
 // From the tunnel exit into the exit host's box, then out of its opposite edge to the destination.
 function egressD(far,dest){
-  const F=HOSTS[far],toTunnel=far==='laptop'?1:-1;
+  const F=HOSTS[far],toTunnel=far==='op-station'?1:-1;
   const near=F.x+toTunnel*HW, opp=F.x-toTunnel*HW;
   const into=`M${openX(far)} ${Y} L${near} ${Y}`;
   if(dest===far) return `${into} ${loopD(far)}`;
-  const back=far==='laptop'?'bastion':'laptop';
+  const back=far==='op-station'?'bastion':'op-station';
   if(dest===back) return `${into} M${near} ${Y+14} L${edge(dest,far)} ${Y+14}`;
   if(adj(far,dest)) return `${into} M${opp} ${Y} L${edge(dest,far)} ${Y}`;
   return `${into} M${opp} ${Y} L${opp-toTunnel*20} ${Y} ` + arc(opp-toTunnel*20,Y,HOSTS[dest].x,TOP,16).replace(/^M/,'L');
@@ -690,7 +689,7 @@ function renderDiagram(){
     el('path',{d:'M405 150 L595 150',class:'tube-o'},g);
     el('path',{d:'M423 150 L577 150',class:'tube-i'},g);
     tx(g,500,128,'SSH CONNECTION','tube-lab');
-    tx(g,500,214,'opened by laptop → bastion:22','tube-sub');
+    tx(g,500,214,'opened by op-station → bastion:22','tube-sub');
   }
   ok.forEach(t=>{
     const r=resolve(t.dhost,t.far);
@@ -705,7 +704,6 @@ function renderDiagram(){
     el('rect',{x:H.x-HW,y:TOP,width:HW*2,height:HH*2,rx:7},hg);
     const nm=el('text',{x:H.x,y:Y-14,'text-anchor':'middle'},hg);
     const a=el('tspan',{class:'nm'},nm);a.textContent=id;
-    const b=el('tspan',{class:'rl',dx:6},nm);b.textContent=H.role;
     tx(hg,H.x,Y+5,H.ip,H.ip.length>15?'ip sm':'ip');tx(hg,H.x,Y+22,H.sv,'sv');
   });
   // exits (hollow) then listeners (filled circle + port numbers)
@@ -714,10 +712,10 @@ function renderDiagram(){
   Object.values(listens).forEach(L=>{
     el('circle',{cx:L.x,cy:Y,r:7,class:'listen '+L.type},g);
     const n=row[L.h]=(row[L.h]||0)+1;
-    const lx=L.h==='laptop'?HOSTS.laptop.x+HW+4:HOSTS.bastion.x-HW-4;
+    const lx=L.h==='op-station'?HOSTS['op-station'].x+HW+4:HOSTS.bastion.x-HW-4;
     const where=Math.abs(L.x-lx)>12?' on 127.0.0.1':'';
     const asked=L.asked.length?` · asked for ${[...new Set(L.asked)].join(', ')}`:'';
-    tx(g,lx,Y+14+n*14,L.ports.map(p=>':'+p).join(' ')+where+asked,'lport '+L.type,L.h==='laptop'?'start':'end');
+    tx(g,lx,Y+14+n*14,L.ports.map(p=>':'+p).join(' ')+where+asked,'lport '+L.type,L.h==='op-station'?'start':'end');
   });
   const per={};const add=(h,b)=>(per[h]=per[h]||[]).push(b);
   if(S&&S.conn) S.tunnels.forEach(t=>{
@@ -830,7 +828,7 @@ let logLines=[];
 function pushLog(l){logLines.push(l);if(logLines.length>80)logLines=logLines.slice(-80);}
 function renderLog(){
   const box=$('#log');
-  box.innerHTML=logLines.map(l=>l.c==='cmd'?`<div class="cmd"><b>alex@laptop:~$</b> ${esc(l.t)}</div>`:`<div class="${l.c}">${esc(l.t)}</div>`).join('');
+  box.innerHTML=logLines.map(l=>l.c==='cmd'?`<div class="cmd"><b>user@op-station:~$</b> ${esc(l.t)}</div>`:`<div class="${l.c}">${esc(l.t)}</div>`).join('');
   box.scrollTop=box.scrollHeight;
 }
 
@@ -847,7 +845,7 @@ function runCommand(cmd,quiet){
 function renderAll(){renderDiagram();renderTargets();renderSandbox();}
 
 // Every non-loopback address each host owns.
-const HOST_ADDRS={coworker:['192.168.1.30'],laptop:['192.168.1.20'],bastion:['203.0.113.10','10.0.0.1'],intranet:['10.0.0.20']};
+const HOST_ADDRS={coworker:['192.168.1.30'],'op-station':['192.168.1.20'],bastion:['203.0.113.10','10.0.0.1'],intranet:['10.0.0.20']};
 const liveTunnels=()=>{const S=state.session;return S&&S.conn?S.tunnels.filter(t=>t.ok):[];};
 // What a sender would find at addr:port, for the "Sent to" labels. 127.0.0.1 is read from the sender's side.
 function targetLabel(from,v){
@@ -870,7 +868,7 @@ function targets(){
   return [['Tunnel listeners',tun],['Services, direct',svc]].filter(g=>g[1].length);
 }
 function renderTargets(){
-  const from=$('#t-from'),to=$('#t-to'),fv=from.value||'laptop',tv=to.value;
+  const from=$('#t-from'),to=$('#t-to'),fv=from.value||'op-station',tv=to.value;
   from.innerHTML=ORDER.map(h=>`<option value="${h}">${h}</option>`).join('');
   from.value=fv;
   const opt=v=>`<option value="${esc(v)}">${esc(targetLabel(fv,v))}</option>`;
@@ -899,12 +897,12 @@ function pickDefaultTarget(){
   if(t){const f=defaultSender(t);setSender(f);setTarget(`${defaultAddr(f,t)}:${t.lport}`);}
 }
 // A listener bound beyond loopback is meant for other hosts, so send from the outside neighbour:
-// coworker for -L (laptop side), intranet for -R (bastion side). Fall back to any host that can reach it.
+// coworker for -L (op-station side), intranet for -R (bastion side). Fall back to any host that can reach it.
 function defaultSender(t){
   // sshd overrode a wider bind: send from the outside host anyway, so students see it get refused.
   if(t.asked) return t.type==='L'?'coworker':'intranet';
   if(t.scope==='lo') return t.lhost;
-  const prefer=t.type==='L'?['coworker','bastion']:['intranet','laptop'];
+  const prefer=t.type==='L'?['coworker','bastion']:['intranet','op-station'];
   for(const h of prefer){const i=netReach(h,t.lhost);if(i&&scopeAllows(t.scope,i)) return h;}
   return t.lhost;
 }
@@ -925,57 +923,57 @@ function renderSandbox(){
 }
 
 const EXAMPLES=[
-  ['-L: intranet wiki on laptop:8080','ssh alex@203.0.113.10 -L 8080:10.0.0.20:80'],
-  ['-L: bastion\'s own admin panel','ssh alex@203.0.113.10 -L 9090:127.0.0.1:9090'],
-  ['-L: shared with the coworker','ssh alex@203.0.113.10 -L 0.0.0.0:5432:10.0.0.20:5432'],
-  ['-R: dev app on bastion:8000','ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000'],
-  ['-R: 0.0.0.0 overridden (GatewayPorts no)','ssh alex@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000',{gp:'no',atf:'yes'}],
-  ['-R: 0.0.0.0 honoured (GatewayPorts clientspecified)','ssh alex@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000',{gp:'clientspecified',atf:'yes'}],
-  ['-L and -R together','ssh alex@203.0.113.10 -L 8080:10.0.0.20:80 -R 8000:127.0.0.1:3000'],
-  ['Mistake: -R to the intranet','ssh alex@203.0.113.10 -R 5432:10.0.0.20:5432'],
-  ['Mistake: -L back to the laptop','ssh alex@203.0.113.10 -L 8080:192.168.1.20:3000']
+  ['-L: intranet wiki on op-station:8080','ssh user@203.0.113.10 -L 8080:10.0.0.20:80'],
+  ['-L: bastion\'s own admin panel','ssh user@203.0.113.10 -L 9090:127.0.0.1:9090'],
+  ['-L: shared with the coworker','ssh user@203.0.113.10 -L 0.0.0.0:5432:10.0.0.20:5432'],
+  ['-R: dev app on bastion:8000','ssh user@203.0.113.10 -R 8000:127.0.0.1:3000'],
+  ['-R: 0.0.0.0 overridden (GatewayPorts no)','ssh user@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000',{gp:'no',atf:'yes'}],
+  ['-R: 0.0.0.0 honoured (GatewayPorts clientspecified)','ssh user@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000',{gp:'clientspecified',atf:'yes'}],
+  ['-L and -R together','ssh user@203.0.113.10 -L 8080:10.0.0.20:80 -R 8000:127.0.0.1:3000'],
+  ['Mistake: -R to the intranet','ssh user@203.0.113.10 -R 5432:10.0.0.20:5432'],
+  ['Mistake: -L back to the op-station','ssh user@203.0.113.10 -L 8080:192.168.1.20:3000']
 ];
 
 /* ---------- challenges ---------- */
 const CH=[
-  {t:'L',title:'Wiki on localhost',goal:'From the laptop, <code>http://127.0.0.1:8080</code> should open the wiki on the intranet server (10.0.0.20:80).',
-   tests:[{from:'laptop',host:'laptop',port:8080,e:{host:'intranet',port:80}}],
-   hint:'The listener belongs on the laptop. Only the bastion can reach the intranet.',
-   sol:'<code>ssh alex@203.0.113.10 -L 8080:10.0.0.20:80</code>',solCmd:'ssh alex@203.0.113.10 -L 8080:10.0.0.20:80'},
-  {t:'L',title:'Bastion admin panel',goal:'The bastion\'s admin panel listens only on the bastion\'s own 127.0.0.1:9090. Reach it from laptop port 9090.',
-   tests:[{from:'laptop',host:'laptop',port:9090,e:{host:'bastion',port:9090}}],
+  {t:'L',title:'Wiki on localhost',goal:'From the op-station, <code>http://127.0.0.1:8080</code> should open the wiki on the intranet server (10.0.0.20:80).',
+   tests:[{from:'op-station',host:'op-station',port:8080,e:{host:'intranet',port:80}}],
+   hint:'The listener belongs on the op-station. Only the bastion can reach the intranet.',
+   sol:'<code>ssh user@203.0.113.10 -L 8080:10.0.0.20:80</code>',solCmd:'ssh user@203.0.113.10 -L 8080:10.0.0.20:80'},
+  {t:'L',title:'Bastion admin panel',goal:'The bastion\'s admin panel listens only on the bastion\'s own 127.0.0.1:9090. Reach it from op-station port 9090.',
+   tests:[{from:'op-station',host:'op-station',port:9090,e:{host:'bastion',port:9090}}],
    hint:'With -L, the SSH server looks up the destination host. So 127.0.0.1 means the bastion.',
-   sol:'<code>ssh alex@203.0.113.10 -L 9090:127.0.0.1:9090</code>',solCmd:'ssh alex@203.0.113.10 -L 9090:127.0.0.1:9090'},
-  {t:'L',title:'Share with a coworker',goal:'Your coworker (192.168.1.30) needs the database. Let them connect to <code>192.168.1.20:5432</code> on your laptop.',
-   tests:[{from:'coworker',host:'laptop',port:5432,e:{host:'intranet',port:5432}}],
+   sol:'<code>ssh user@203.0.113.10 -L 9090:127.0.0.1:9090</code>',solCmd:'ssh user@203.0.113.10 -L 9090:127.0.0.1:9090'},
+  {t:'L',title:'Share with a coworker',goal:'Your coworker (192.168.1.30) needs the database. Let them connect to <code>192.168.1.20:5432</code> on your op-station.',
+   tests:[{from:'coworker',host:'op-station',port:5432,e:{host:'intranet',port:5432}}],
    hint:'A -L listener binds to 127.0.0.1 by default. Give it a bind address, or add -g.',
-   sol:'<code>ssh alex@203.0.113.10 -L 0.0.0.0:5432:10.0.0.20:5432</code>. <code>-g</code> or <code>-L 192.168.1.20:5432:10.0.0.20:5432</code> also work.',solCmd:'ssh alex@203.0.113.10 -L 0.0.0.0:5432:10.0.0.20:5432'},
-  {t:'R',title:'Webhook callback',goal:'A job on the bastion calls <code>http://127.0.0.1:8000</code>. It should reach the dev app on your laptop (127.0.0.1:3000).',
-   tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'laptop',port:3000}}],
-   hint:'The listener belongs on the bastion. With -R, the laptop looks up the destination host.',
-   sol:'<code>ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000</code>',solCmd:'ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000'},
+   sol:'<code>ssh user@203.0.113.10 -L 0.0.0.0:5432:10.0.0.20:5432</code>. <code>-g</code> or <code>-L 192.168.1.20:5432:10.0.0.20:5432</code> also work.',solCmd:'ssh user@203.0.113.10 -L 0.0.0.0:5432:10.0.0.20:5432'},
+  {t:'R',title:'Webhook callback',goal:'A job on the bastion calls <code>http://127.0.0.1:8000</code>. It should reach the dev app on your op-station (127.0.0.1:3000).',
+   tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'op-station',port:3000}}],
+   hint:'The listener belongs on the bastion. With -R, the op-station looks up the destination host.',
+   sol:'<code>ssh user@203.0.113.10 -R 8000:127.0.0.1:3000</code>',solCmd:'ssh user@203.0.113.10 -R 8000:127.0.0.1:3000'},
   {t:'R',title:'Demo for the intranet',goal:'Show your dev app to the intranet server at <code>10.0.0.1:8000</code> on the bastion. You may edit the bastion\'s sshd_config.',
-   tests:[{from:'intranet',host:'bastion',port:8000,e:{host:'laptop',port:3000}}],
+   tests:[{from:'intranet',host:'bastion',port:8000,e:{host:'op-station',port:3000}}],
    hint:'sshd binds -R listeners to loopback unless GatewayPorts says otherwise.',
-   sol:'Set GatewayPorts to <code>clientspecified</code>, then run <code>ssh alex@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000</code>. GatewayPorts <code>yes</code> also works, but it exposes every -R listener.',solCmd:'ssh alex@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000',solCfg:{gp:'clientspecified',atf:'yes'}},
+   sol:'Set GatewayPorts to <code>clientspecified</code>, then run <code>ssh user@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000</code>. GatewayPorts <code>yes</code> also works, but it exposes every -R listener.',solCmd:'ssh user@203.0.113.10 -R 0.0.0.0:8000:127.0.0.1:3000',solCfg:{gp:'clientspecified',atf:'yes'}},
   {t:'S',title:'Close the exposure',goal:'Other hosts can reach your dev app through bastion port 8000. Keep it working for the bastion itself and block everyone else.',
-   cfg:{gp:'yes',atf:'yes'},cmd:'ssh alex@203.0.113.10 -R 127.0.0.1:8000:127.0.0.1:3000',
-   tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'laptop',port:3000}},{from:'intranet',host:'bastion',port:8000,e:'fail'},{from:'laptop',host:'bastion',port:8000,e:'fail'}],
+   cfg:{gp:'yes',atf:'yes'},cmd:'ssh user@203.0.113.10 -R 127.0.0.1:8000:127.0.0.1:3000',
+   tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'op-station',port:3000}},{from:'intranet',host:'bastion',port:8000,e:'fail'},{from:'op-station',host:'bastion',port:8000,e:'fail'}],
    hint:'The command already asks for 127.0.0.1. Which side decides the bind address for a -R listener?',
-   sol:'Set GatewayPorts to <code>no</code> (or <code>clientspecified</code>). With <code>yes</code>, sshd binds every -R listener to all interfaces, whatever the client asks for.',solCmd:'ssh alex@203.0.113.10 -R 127.0.0.1:8000:127.0.0.1:3000',solCfg:{gp:'no',atf:'yes'}},
-  {t:'R',title:'Internal-only relay',goal:'The intranet server must reach your coworker\'s file share (192.168.1.30:8000) at bastion port 8001. The laptop must not be able to use that port.',
-   tests:[{from:'intranet',host:'bastion',port:8001,e:{host:'coworker',port:8000}},{from:'laptop',host:'bastion',port:8001,e:'fail'}],
-   hint:'Bind the bastion listener to its internal interface only. The laptop can reach the coworker. The bastion can\'t.',
-   sol:'Set GatewayPorts to <code>clientspecified</code>, then run <code>ssh alex@203.0.113.10 -R 10.0.0.1:8001:192.168.1.30:8000</code>.',solCmd:'ssh alex@203.0.113.10 -R 10.0.0.1:8001:192.168.1.30:8000',solCfg:{gp:'clientspecified',atf:'yes'}},
-  {t:'L',title:'Port 80 at home',goal:'Open the wiki at <code>http://127.0.0.1</code> (port 80) on the laptop.',
-   tests:[{from:'laptop',host:'laptop',port:80,e:{host:'intranet',port:80}}],
-   hint:'Ports below 1024 are privileged on the laptop.',
-   sol:'<code>sudo ssh alex@203.0.113.10 -L 80:10.0.0.20:80</code>',solCmd:'sudo ssh alex@203.0.113.10 -L 80:10.0.0.20:80'},
+   sol:'Set GatewayPorts to <code>no</code> (or <code>clientspecified</code>). With <code>yes</code>, sshd binds every -R listener to all interfaces, whatever the client asks for.',solCmd:'ssh user@203.0.113.10 -R 127.0.0.1:8000:127.0.0.1:3000',solCfg:{gp:'no',atf:'yes'}},
+  {t:'R',title:'Internal-only relay',goal:'The intranet server must reach your coworker\'s file share (192.168.1.30:8000) at bastion port 8001. The op-station must not be able to use that port.',
+   tests:[{from:'intranet',host:'bastion',port:8001,e:{host:'coworker',port:8000}},{from:'op-station',host:'bastion',port:8001,e:'fail'}],
+   hint:'Bind the bastion listener to its internal interface only. The op-station can reach the coworker. The bastion can\'t.',
+   sol:'Set GatewayPorts to <code>clientspecified</code>, then run <code>ssh user@203.0.113.10 -R 10.0.0.1:8001:192.168.1.30:8000</code>.',solCmd:'ssh user@203.0.113.10 -R 10.0.0.1:8001:192.168.1.30:8000',solCfg:{gp:'clientspecified',atf:'yes'}},
+  {t:'L',title:'Port 80 at home',goal:'Open the wiki at <code>http://127.0.0.1</code> (port 80) on the op-station.',
+   tests:[{from:'op-station',host:'op-station',port:80,e:{host:'intranet',port:80}}],
+   hint:'Ports below 1024 are privileged on the op-station.',
+   sol:'<code>sudo ssh user@203.0.113.10 -L 80:10.0.0.20:80</code>',solCmd:'sudo ssh user@203.0.113.10 -L 80:10.0.0.20:80'},
   {t:'S',title:'Policy says no',goal:'The bastion admin set AllowTcpForwarding to <code>remote</code>. Make the dev app reachable on the bastion at <code>127.0.0.1:8000</code> anyway, without changing sshd_config.',
    cfg:{gp:'no',atf:'remote'},
-   tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'laptop',port:3000}}],
+   tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'op-station',port:3000}}],
    hint:'"remote" still allows one direction of forwarding. Which one?',
-   sol:'<code>ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000</code>. "remote" permits -R and blocks -L channels.',solCmd:'ssh alex@203.0.113.10 -R 8000:127.0.0.1:3000'}
+   sol:'<code>ssh user@203.0.113.10 -R 8000:127.0.0.1:3000</code>. "remote" permits -R and blocks -L channels.',solCmd:'ssh user@203.0.113.10 -R 8000:127.0.0.1:3000'}
 ];
 let solved=new Set();
 try{solved=new Set(JSON.parse(localStorage.getItem('sshsim-solved')||'[]'));}catch(e){}
