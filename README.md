@@ -15,6 +15,16 @@ Every page has a **Lab** dropdown at the top for switching between them:
 | Non-SSH Redirection Lab | `redirect/index.html` |
 | Tunnel/Redirection Sandbox | `final/index.html` |
 
+## Intro presentation
+
+`intro/index.html` is a slide deck to present before the labs, live at `https://justinbergman.github.io/tunnels/intro/`. It uses the Basic lab's network and colours, and steps through `-L` and `-R` one hop per click.
+
+- Present: open the page and press **F** for full screen. Arrow keys, Space, Page Up/Down (most clickers) or a click move one step.
+- Speaker view: press **S** to open a second window with notes, a timer, and the current and next slides. The two windows stay in sync.
+- Other keys: **B** blanks the screen, **Home**/**End** jump to the first or last slide, **?** lists the shortcuts.
+- PDF handout: print the page (Ctrl+P / Cmd+P) and save as PDF. Each slide prints on its own page, fully revealed.
+- A link like `#11.3` opens slide 11 at its third step.
+
 ## What it covers
 
 - A four-host network in a line: `coworker — op-station — bastion — intranet`. Each host can reach only its neighbours.
