@@ -42,6 +42,8 @@ body{font-family:var(--f-display);color:var(--ink)}
 .slide .off{opacity:0!important;pointer-events:none}
 .slide :not(svg *).off{transform:translateY(14px)}
 .slide.still [data-step],.slide.still [data-until]{transition:none}
+.slide svg [data-step],.slide svg [data-until]{transition:opacity .3s ease}
+.slide svg .pkt{transition:none}
 
 /* ---------- type ---------- */
 .kicker{font:600 26px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0}
@@ -811,7 +813,7 @@ function loopD(h){const x=HOSTS[h].x;return `M${x-70} ${TOP} C ${x-90} 40, ${x+9
 function hopD(h,cfg){
   const L=cfg.listeners||[];
   if(h.kind==='in'){
-    const l=L[h.lst],cx=lstX(l),cy=TY-14;
+    const l=L[h.lst],cx=lstX(l),cy=TY;
     if(h.from===l.host) return arc(HOSTS[h.from].x+(cx>HOSTS[h.from].x?-20:20),TOP,cx,cy,50);
     return arc(HOSTS[h.from].x,TOP,cx,cy,adj(h.from,l.host)?30:16);
   }
@@ -825,7 +827,7 @@ function hopD(h,cfg){
     if(D===F) return `${into} C ${inX+dir*36} 40, ${fx+dir*40} 40, ${fx+dir*40} ${TOP}`;
     if(adj(F,D)&&ORDER.indexOf(D)-ORDER.indexOf(F)===dir) return `${into} M${fx+dir*HW} ${LY} L${edge(D,F)} ${LY}`;
     // back across the uplink, toward the other end of the tunnel
-    return `${into} M${inX} ${LY} L${edge(D,F)} ${LY}`;
+    return `M${inX} ${TY} L${inX} ${LY} L${edge(D,F)} ${LY}`;
   }
   if(h.kind==='direct'){
     if(h.from===h.to) return loopD(h.from);
@@ -833,6 +835,14 @@ function hopD(h,cfg){
     return arc(HOSTS[h.from].x,TOP,HOSTS[h.to].x,TOP,16);
   }
   return '';
+}
+// The path a packet travels, where it differs from the drawn line: through a host box instead of jumping over it.
+function motionD(h){
+  if(h.kind!=='out') return null;
+  const F=h.far,D=h.dest,inX=F==='bastion'?BAL:OPR,dir=F==='bastion'?1:-1,fx=HOSTS[F].x;
+  if(D!==F&&adj(F,D)&&ORDER.indexOf(D)-ORDER.indexOf(F)===dir)
+    return `M${inX} ${TY} L${fx} ${TY} L${fx} ${LY} L${edge(D,F)} ${LY}`;
+  return null;
 }
 function eventXY(h,cfg){
   const L=cfg.listeners||[];
@@ -891,6 +901,8 @@ function buildNet(div){
     const kind=h.kind==='direct'?'direct':h.kind;
     const p=el('path',{d:hopD(h,cfg),class:'hop '+kind+(h.fail?' fail':'')},layer);
     p.dataset.step=h.step;p.dataset.hop='h'+i;
+    const md=motionD(h);
+    if(md){const mp=el('path',{d:md,fill:'none',stroke:'none'},layer);mp.dataset.motion='h'+i;}
     if(h.label){
       const m=hopD(h,cfg).match(/M(\S+) (\S+) L(\S+) (\S+)/);
       if(m){const t=tx(layer,(+m[1]+ +m[3])/2,+m[2]+40,h.label,'note');t.dataset.step=h.step;}
@@ -926,16 +938,21 @@ function mount(stage,i){
   stage.appendChild(c);
   return c;
 }
+// The path a packet rides: its motion path if it has one, else the drawn hop. Looked up in its own diagram.
+function rideOf(node,id){
+  const svg=node.ownerSVGElement||node.closest('svg');
+  return svg.querySelector(`path[data-motion="${id}"]`)||svg.querySelector(`path[data-hop="${id}"]`);
+}
 function placeMarks(sec){
   sec.querySelectorAll('.mark[data-at]').forEach(m=>{
-    const p=sec.querySelector(`path[data-hop="${m.dataset.at}"]`);if(!p) return;
-    const pk=sec.querySelector(`.pkt[data-path="${m.dataset.at}"]`);
+    const p=rideOf(m,m.dataset.at);if(!p) return;
+    const pk=m.ownerSVGElement.querySelector(`.pkt[data-path="${m.dataset.at}"]`);
     let pt;try{pt=p.getPointAtLength(p.getTotalLength()*(+(pk&&pk.dataset.stop)||1));}catch(e){return;}
     m.setAttribute('transform',`translate(${pt.x} ${pt.y})`);
   });
 }
 function placePacket(pk,frac){
-  const sec=pk.closest('section'),p=sec.querySelector(`path[data-hop="${pk.dataset.path}"]`);if(!p) return;
+  const p=rideOf(pk,pk.dataset.path);if(!p) return;
   let pt;try{pt=p.getPointAtLength(p.getTotalLength()*frac);}catch(e){return;}
   pk.setAttribute('transform',`translate(${pt.x} ${pt.y})`);
 }
@@ -950,27 +967,33 @@ function applyStep(sec,k,animate){
   placeMarks(sec);
   const my=++animToken;
   const pks=[...sec.querySelectorAll('.pkt')];
-  pks.forEach(pk=>{pk.classList.toggle('dead',false);placePacket(pk,+pk.dataset.stop);if(pk.dataset.dead&&k>+pk.dataset.step)pk.classList.add('dead');});
+  const anim=animate&&!reduce();
+  pks.forEach(pk=>{
+    pk.classList.toggle('dead',false);
+    placePacket(pk,anim&&+pk.dataset.step===k?0:+pk.dataset.stop);
+    if(pk.dataset.dead&&k>+pk.dataset.step)pk.classList.add('dead');
+  });
   const groups={};pks.forEach(pk=>(groups[pk.dataset.step]=groups[pk.dataset.step]||[]).push(pk));
   Object.values(groups).forEach(g=>g.slice(0,-1).forEach(pk=>{pk.classList.add('off');pk.classList.remove('on');}));
   const moving=pks.filter(pk=>+pk.dataset.step===k);
   sec.querySelectorAll('.mark').forEach(m=>{if(+m.dataset.step===k&&animate&&!reduce()) m.classList.add('off');});
   if(!animate||reduce()||!moving.length){moving.forEach(pk=>{if(pk.dataset.dead)pk.classList.add('dead');});return;}
   // Hops in the same click play one after another; a packet waits hidden until its turn.
-  const hops=moving.map(pk=>sec.querySelector(`path[data-hop="${pk.dataset.path}"]`));
+  const hops=moving.map(pk=>pk.ownerSVGElement.querySelector(`path[data-hop="${pk.dataset.path}"]`));
+  const rides=moving.map(pk=>rideOf(pk,pk.dataset.path));
   moving.forEach((pk,j)=>{placePacket(pk,0);if(j>0){pk.classList.add('off');hops[j].classList.add('off');}});
   moving[0].classList.remove('off');moving[0].classList.add('on');
   (async()=>{
     for(let j=0;j<moving.length;j++){
       if(my!==animToken) return;
-      const pk=moving[j],p=hops[j];
-      if(j>0){moving[j-1].classList.add('off');pk.classList.remove('off');p.classList.remove('off');}
-      const len=p.getTotalLength(),end=len*(+pk.dataset.stop),dur=Math.max(700,end*2.6);
+      const pk=moving[j],p=rides[j];
+      if(j>0){moving[j-1].classList.add('off');pk.classList.remove('off');hops[j].classList.remove('off');}
+      const len=p.getTotalLength(),end=len*(+pk.dataset.stop),dur=Math.min(1900,Math.max(650,end*2.2));
       await new Promise(done=>{
         const t0=performance.now();
         (function f(now){
           if(my!==animToken) return done();
-          let t=Math.min(1,(now-t0)/dur);t=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+          let t=Math.min(1,(now-t0)/dur);t=-(Math.cos(Math.PI*t)-1)/2;
           const pt=p.getPointAtLength(end*t);pk.setAttribute('transform',`translate(${pt.x} ${pt.y})`);
           if(t<1) requestAnimationFrame(f); else done();
         })(t0);
