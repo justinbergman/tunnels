@@ -1,0 +1,1131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Introductory slide deck on SSH local (-L) and remote (-R) port forwarding, to present before the SSH tunnel labs.">
+<title>Intro to SSH Tunnels</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&display=swap">
+<style>
+/* A 1920x1080 slide canvas scaled to the window. Slides live in #slides and are cloned into a stage to be shown.
+   An element with data-step="n" appears at click n; data-until="n" hides it after click n. */
+:root{
+  --bg:#eef2f5; --surface:#ffffff; --zone:#e4eaf0; --line:#cfd8e1; --line-strong:#a9b6c4;
+  --ink:#16202b; --ink-soft:#3c4a5a; --muted:#5d6b7b;
+  --tunnel:#0f8577; --tunnel-soft:#d3efeb;
+  --plain:#b8740a; --plain-soft:#f6e6c8; --egress:#6b45d6; --egress-soft:#e7defb;
+  --L:#2d5bc9; --L-soft:#dde6fa;
+  --R:#a63a7f; --R-soft:#f5dcec;
+  --bad:#c0352d; --bad-soft:#f8dcda; --good:#1d7f47; --good-soft:#d6f0e0;
+  --dark:#0e151d; --dark-2:#16212c; --dark-ink:#e2e9f0; --dark-muted:#8a98a8; --dark-line:#253241; --prompt:#5fd1b9;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#05080b;overflow:hidden}
+body{font-family:var(--f-display);color:var(--ink)}
+#slides{display:none}
+
+/* ---------- stage ---------- */
+.frame{position:relative;overflow:hidden}
+.stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+#main{position:fixed;inset:0}
+.slide{position:absolute;inset:0;width:1920px;height:1080px;padding:112px 128px 128px;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;gap:40px;overflow:hidden;font-size:36px;line-height:1.35}
+.slide.enter{animation:slidein .28s ease-out}
+@keyframes slidein{from{opacity:0}to{opacity:1}}
+.slide aside.notes{display:none}
+
+/* steps */
+.slide [data-step],.slide [data-until]{transition:opacity .35s ease,transform .35s ease}
+.slide .off{opacity:0!important;pointer-events:none}
+.slide :not(svg *).off{transform:translateY(14px)}
+.slide.still [data-step],.slide.still [data-until]{transition:none}
+
+/* ---------- type ---------- */
+.kicker{font:600 26px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0}
+h1{margin:0;font-size:132px;line-height:1;font-weight:700;letter-spacing:-.015em}
+h2{margin:0;font-size:72px;line-height:1.05;font-weight:700;letter-spacing:-.01em}
+h3{margin:0;font-size:42px;line-height:1.15;font-weight:700}
+p{margin:0}
+.lede{font-size:44px;line-height:1.3;color:var(--ink-soft);max-width:30ch}
+.muted{color:var(--muted)}
+code,.mono{font-family:var(--f-mono);font-weight:500}
+.head{display:flex;flex-direction:column;gap:14px}
+.spacer{flex:1}
+.L-c{color:var(--L)} .R-c{color:var(--R)} .t-c{color:var(--tunnel)} .p-c{color:var(--plain)} .e-c{color:var(--egress)} .bad-c{color:var(--bad)} .good-c{color:var(--good)}
+
+/* dark slides */
+.slide.dark{background:var(--dark);color:var(--dark-ink)}
+.slide.dark .kicker,.slide.dark .muted{color:var(--dark-muted)}
+.slide.dark .lede{color:#b5c2cf}
+.title-slide{justify-content:center;gap:36px}
+.title-slide h1{font-size:168px}
+.title-slide .cmdline{font:500 40px var(--f-mono);color:var(--prompt);margin-top:24px}
+.title-slide .cmdline b{color:var(--dark-muted);font-weight:500}
+.divider{justify-content:center;gap:28px}
+.divider .big{font:600 220px/1 var(--f-mono);letter-spacing:-.02em}
+.divider h2{font-size:96px}
+.divider.L .big{color:#79a0f5} .divider.R .big{color:#e27cbc} .divider.S .big{color:var(--prompt)}
+
+/* lists of numbered blocks */
+.agenda{display:grid;grid-template-columns:1fr 1fr;gap:28px 80px;margin-top:20px}
+.agenda div{display:flex;gap:28px;align-items:baseline;font-size:44px;font-weight:600;border-top:2px solid var(--line);padding-top:20px}
+.agenda span{font:600 30px var(--f-mono);color:var(--muted);width:48px;flex:none}
+
+/* cards */
+.cards{display:grid;gap:32px}
+.cards.c3{grid-template-columns:repeat(3,1fr)}
+.cards.c2{grid-template-columns:repeat(2,1fr)}
+.cards.c4{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:36px 40px;display:flex;flex-direction:column;gap:18px}
+.card p{font-size:32px;color:var(--ink-soft)}
+.card .addr{font:600 52px var(--f-mono)}
+.card.L{border-top:10px solid var(--L)} .card.R{border-top:10px solid var(--R)} .card.T{border-top:10px solid var(--tunnel)} .card.B{border-top:10px solid var(--bad)}
+.card .who{font:500 28px var(--f-mono);color:var(--ink)}
+.card .tag{align-self:flex-start;font:600 24px var(--f-mono);padding:4px 14px;border-radius:6px}
+.tag.yes{background:var(--good-soft);color:var(--good)} .tag.no{background:var(--bad-soft);color:var(--bad)}
+
+/* command anatomy */
+.anatomy{display:flex;flex-wrap:nowrap;align-items:flex-start;font:500 60px var(--f-mono);margin-top:30px;padding-bottom:330px}
+.anatomy .seg{position:relative}
+.anatomy .seg>code{display:block;padding:6px 0;border-bottom:6px solid transparent;white-space:pre}
+.anatomy .lab{position:absolute;left:0;top:calc(100% + 28px + var(--r,0)*110px);white-space:nowrap;font:500 30px/1.25 var(--f-display);color:var(--ink-soft);border-left:5px solid var(--line-strong);padding:2px 0 2px 20px}
+.anatomy .lab::before{content:"";position:absolute;left:-5px;bottom:100%;height:calc(28px + var(--r,0)*110px);border-left:5px solid var(--line-strong)}
+.anatomy .lab b{display:block;font:600 30px var(--f-mono);margin-bottom:4px}
+.anatomy .k-listen .lab,.anatomy .k-listen .lab::before{border-color:currentColor}
+.anatomy .k-dest .lab,.anatomy .k-dest .lab::before{border-color:var(--egress)}
+.anatomy .k-host .lab,.anatomy .k-host .lab::before{border-color:var(--ink-soft)}
+.seg.k-host>code{border-color:var(--ink-soft)} .seg.k-host .lab b{color:var(--ink)}
+.seg.k-flag>code{border-color:var(--line-strong)}
+.seg.k-listen>code{border-color:currentColor}
+.seg.k-dest>code{border-color:var(--egress);color:var(--egress)} .seg.k-dest .lab b{color:var(--egress)}
+.anatomy.L .k-listen{color:var(--L)} .anatomy.R .k-listen{color:var(--R)}
+.anatomy .colon{color:var(--muted)}
+.rule{font-size:40px;line-height:1.3;background:var(--surface);border-left:10px solid var(--ink);border-radius:0 12px 12px 0;padding:28px 36px;max-width:1500px}
+.rule.L{border-left-color:var(--L)} .rule.R{border-left-color:var(--R)} .rule.T{border-left-color:var(--tunnel)} .rule.B{border-left-color:var(--bad)}
+
+/* command banner on diagram slides */
+.cmd{font:500 38px var(--f-mono);background:var(--dark);color:var(--dark-ink);border-radius:12px;padding:16px 28px;align-self:flex-start;white-space:pre}
+.cmd .pr{color:var(--prompt)}
+.cmd .L-c{color:#79a0f5} .cmd .R-c{color:#e27cbc}
+.toprow{display:flex;align-items:flex-end;justify-content:space-between;gap:40px}
+
+/* captions under diagrams: stacked, one visible at a time */
+.caps{display:grid;min-height:150px}
+.caps>*{grid-area:1/1;display:block;font-size:38px;line-height:1.3}
+.caps>*:has(> .n){display:flex;gap:28px;align-items:flex-start}
+.caps .n{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font:600 30px var(--f-mono);color:#fff;background:var(--ink-soft);margin-top:-6px}
+.caps .n.in{background:var(--plain)} .caps .n.t{background:var(--tunnel)} .caps .n.out{background:var(--egress)} .caps .n.ev{background:var(--ink-soft)} .caps .n.ok{background:var(--good)} .caps .n.bad{background:var(--bad)}
+.caps code{font-size:.9em}
+
+/* tables */
+table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:32px;background:var(--surface);border:2px solid var(--line);border-radius:16px;overflow:hidden}
+table.t th,table.t td{text-align:left;padding:20px 28px;border-bottom:2px solid var(--line);vertical-align:top}
+table.t tr:last-child td{border-bottom:0}
+table.t th{font:600 24px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--zone)}
+table.t td code{font-size:29px}
+.yes,.no{font-weight:700}
+td.yes{color:var(--good)} td.no{color:var(--bad)}
+.err{font:500 28px var(--f-mono);color:var(--bad)}
+
+/* encrypted-segments bar */
+.segbar{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:0;margin-top:10px}
+.segbar>div{padding:30px 32px;display:flex;flex-direction:column;gap:12px;font-size:32px;color:var(--ink-soft)}
+.segbar h3{font-size:40px}
+.segbar .a{background:var(--plain-soft);border-radius:16px 0 0 16px}
+.segbar .b{background:var(--tunnel);color:#fff}
+.segbar .b h3{color:#fff}
+.segbar .c{background:var(--egress-soft);border-radius:0 16px 16px 0}
+.segbar .route{font:500 28px var(--f-mono);color:var(--ink)}
+.segbar .b .route{color:#fff}
+
+/* channels diagram */
+.stack{display:grid}
+.stack>*{grid-area:1/1}
+.chan svg{width:100%;height:auto;display:block}
+
+/* recap questions */
+.qs{display:flex;flex-direction:column;gap:34px;margin-top:10px}
+.qs>div{display:flex;gap:36px;align-items:baseline}
+.qs .q{font:600 40px var(--f-mono);color:var(--prompt);flex:none;width:60px}
+.qs h3{font-size:62px}
+.qs p{font-size:34px;color:#b5c2cf;margin-top:8px}
+
+/* labs */
+.labs .card{gap:14px}
+.labs .card h3{font-size:38px}
+.labs .card .url{font:500 22px var(--f-mono);color:var(--L);word-break:break-all}
+.labs .card .lvl{font:600 22px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+
+/* ---------- network diagram (built from data-net) ---------- */
+.net svg{display:block;width:1664px;height:auto;overflow:visible}
+.net .zone-l{font:600 22px var(--f-display);letter-spacing:.14em;fill:var(--muted)}
+.net .zone-s{font:20px var(--f-mono);fill:var(--muted)}
+.net .link{stroke:var(--line-strong);stroke-width:3;fill:none}
+.net .zline{stroke:var(--line-strong);stroke-width:2}
+.net .box{fill:var(--surface);stroke:var(--ink-soft);stroke-width:2.5}
+.net .box.hl{stroke:var(--ink);stroke-width:5}
+.net .box.dim{opacity:.45}
+.net .nm{font:700 36px var(--f-display);fill:var(--ink)}
+.net .ip{font:500 20px var(--f-mono);fill:var(--ink)}
+.net .ip.sm{font-size:18px}
+.net .sv{font:17px var(--f-mono);fill:var(--muted)}
+.net .tube{stroke:var(--tunnel);stroke-opacity:.2;stroke-width:44;fill:none}
+.net .tube-i{stroke:var(--tunnel);stroke-width:3;fill:none;opacity:.75}
+.net .tube-l{font:700 22px var(--f-display);letter-spacing:.06em;fill:var(--tunnel)}
+.net .tube-s{font:18px var(--f-mono);fill:var(--muted)}
+.net .lst{fill:var(--surface);stroke-width:5}
+.net .lst.L{stroke:var(--L)} .net .lst.R{stroke:var(--R)}
+.net .bdg rect{stroke-width:2.5}
+.net .bdg text{font:600 22px var(--f-mono)}
+.net .bdg.L rect{fill:var(--L-soft);stroke:var(--L)} .net .bdg.L text{fill:var(--L)}
+.net .bdg.R rect{fill:var(--R-soft);stroke:var(--R)} .net .bdg.R text{fill:var(--R)}
+.net .bdg.exit rect{fill:var(--surface);stroke-dasharray:6 5}
+.net .bdg.fail rect{fill:var(--bad-soft);stroke:var(--bad)} .net .bdg.fail text{fill:var(--bad)}
+.net .hop{fill:none;stroke-width:6;stroke-linecap:round;stroke-linejoin:round}
+.net .hop.in,.net .hop.direct{stroke:var(--plain);stroke-dasharray:14 12}
+.net .hop.out{stroke:var(--egress);stroke-dasharray:14 12}
+.net .hop.tunnel{stroke:var(--tunnel);stroke-width:10}
+.net .hop.fail{stroke:var(--bad);opacity:.8}
+.net .pkt circle{stroke:var(--surface);stroke-width:4}
+.net .pkt.in circle,.net .pkt.direct circle{fill:var(--plain)}
+.net .pkt.out circle{fill:var(--egress)}
+.net .pkt.tunnel circle{fill:var(--tunnel)}
+.net .pkt.tunnel .ring{fill:none;stroke:var(--tunnel);stroke-width:4;opacity:.6}
+.net .pkt .ring{fill:none;stroke:none}
+.net .pkt.dead circle{fill:var(--bad)}
+.net .pulse{fill:none;stroke:var(--ink);stroke-width:4;animation:pulse 1.4s ease-out infinite}
+.slide.still .net .pulse{animation:none;opacity:.5}
+@keyframes pulse{from{r:16px;opacity:.9}to{r:46px;opacity:0}}
+.net .mark circle{stroke-width:4}
+.net .mark.ok circle{fill:var(--good-soft);stroke:var(--good)} .net .mark.ok text{fill:var(--good)}
+.net .mark.bad circle{fill:var(--bad-soft);stroke:var(--bad)} .net .mark.bad text{fill:var(--bad)}
+.net .mark .mk{fill:none;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+.net .mark.ok .mk{stroke:var(--good)} .net .mark.bad .mk{stroke:var(--bad)}
+.net .note{font:600 24px var(--f-display);fill:var(--ink-soft)}
+.legend{display:flex;flex-wrap:wrap;gap:10px 40px;font:24px var(--f-mono);color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:12px}
+.sw{width:40px;height:0;border-top:5px dashed var(--plain)}
+.sw.t{border-top:10px solid var(--tunnel)} .sw.e{border-top-color:var(--egress)}
+.sw.c{width:24px;height:24px;border:5px solid var(--L);border-radius:50%}
+
+/* ---------- controls ---------- */
+.bar{position:fixed;right:18px;bottom:18px;display:flex;gap:8px;align-items:center;background:rgba(14,21,29,.88);border:1px solid #253241;border-radius:10px;padding:6px 8px;color:#d3dee9;font:500 14px var(--f-mono);transition:opacity .4s;z-index:5}
+.bar.hide{opacity:0;pointer-events:none}
+.bar button,.bar a,.bar select{font:600 14px var(--f-display);letter-spacing:.02em;color:#d3dee9;background:transparent;border:1px solid #33465a;border-radius:6px;padding:6px 10px;cursor:pointer;text-decoration:none}
+.bar select{background:#0e151d}
+.bar button:focus-visible,.bar a:focus-visible,.bar select:focus-visible{outline:2px solid #5fd1b9;outline-offset:2px}
+.bar .pos{min-width:84px;text-align:center}
+.help{position:fixed;inset:0;display:grid;place-items:center;background:rgba(5,8,11,.7);z-index:6}
+.help[hidden]{display:none}
+.help div{background:#0e151d;color:#d3dee9;border:1px solid #253241;border-radius:12px;padding:24px 30px;font:15px/1.7 var(--f-mono);max-width:560px}
+.help b{color:#5fd1b9;font-weight:500;display:inline-block;min-width:170px}
+.blackout{position:fixed;inset:0;background:#000;z-index:4}
+.blackout[hidden]{display:none}
+
+/* ---------- speaker view ---------- */
+body.notes-mode{overflow:auto;background:#0b1117;color:#d3dee9}
+.sv{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:16px;padding:16px;height:100vh}
+.sv-cur,.sv-next{background:#000;border-radius:8px;aspect-ratio:16/9;width:100%}
+.sv-side{display:flex;flex-direction:column;gap:12px;min-height:0}
+.sv-lab{font:600 12px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:#7d8b9b}
+.sv-clock{display:flex;gap:16px;align-items:baseline;font:500 34px var(--f-mono);color:#e2e9f0}
+.sv-clock small{font-size:16px;color:#7d8b9b}
+.sv-clock button{font:600 13px var(--f-display);color:#d3dee9;background:transparent;border:1px solid #33465a;border-radius:6px;padding:4px 10px;cursor:pointer}
+.sv-notes{grid-column:1/-1;overflow:auto;font:22px/1.5 var(--f-display);background:#0e151d;border:1px solid #253241;border-radius:8px;padding:18px 22px;white-space:pre-wrap}
+.sv-pos{font:500 18px var(--f-mono);color:#5fd1b9}
+.sv-nav{display:flex;gap:8px}
+.sv-nav button{font:600 15px var(--f-display);color:#d3dee9;background:#16212c;border:1px solid #33465a;border-radius:6px;padding:8px 14px;cursor:pointer}
+
+/* ---------- print: one page per slide, final state ---------- */
+@page{size:1920px 1080px;margin:0}
+#print{display:none}
+@media print{
+  html,body{background:#fff;overflow:visible;height:auto}
+  #main,.bar,.help,.blackout{display:none!important}
+  #print{display:block}
+  #print .slide{position:relative;break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+@media (prefers-reduced-motion: reduce){.slide.enter{animation:none}.net .pulse{animation:none;opacity:.5}}
+</style>
+</head>
+<body>
+
+<div id="main" class="frame" aria-live="polite"><div class="stage" id="stage"></div></div>
+<div class="blackout" id="blackout" hidden></div>
+<div class="bar" id="bar">
+  <button type="button" id="b-prev" aria-label="Previous">‹</button>
+  <span class="pos" id="b-pos"></span>
+  <button type="button" id="b-next" aria-label="Next">›</button>
+  <button type="button" id="b-full">Full screen</button>
+  <button type="button" id="b-notes">Speaker view</button>
+  <select id="b-labs" aria-label="Go to a lab">
+    <option value="">Labs…</option>
+    <option value="https://justinbergman.github.io/tunnels/">Basic SSH Tunnel Lab</option>
+    <option value="https://justinbergman.github.io/tunnels/advanced/">Advanced SSH Tunnel Lab</option>
+    <option value="https://justinbergman.github.io/tunnels/redirect/">Non-SSH Redirection Lab</option>
+    <option value="https://justinbergman.github.io/tunnels/final/">Tunnel/Redirection Sandbox</option>
+  </select>
+  <button type="button" id="b-help" aria-label="Keyboard shortcuts">?</button>
+</div>
+<div class="help" id="help" hidden><div>
+  <b>→ Space PgDn click</b>next step<br>
+  <b>← PgUp</b>previous step<br>
+  <b>Home / End</b>first / last slide<br>
+  <b>F</b>full screen<br>
+  <b>S</b>speaker view (notes, timer, next slide)<br>
+  <b>B or .</b>black screen<br>
+  <b>Ctrl+P</b>print or save as PDF (every slide)<br>
+  <b>Esc</b>close this
+</div></div>
+<div id="print"></div>
+
+<div id="slides">
+
+<!-- 1 -->
+<section class="dark title-slide">
+  <p class="kicker">Before the labs</p>
+  <h1>SSH tunnels</h1>
+  <p class="lede" style="max-width:36ch">Moving traffic through a network you can only reach over SSH, with local (<code>-L</code>) and remote (<code>-R</code>) port forwarding.</p>
+  <p class="cmdline"><b>$</b> ssh user@203.0.113.10 -L 8080:10.0.0.20:80</p>
+  <aside class="notes">Welcome. Today is the concepts. Then you'll practise everything in the simulator.
+
+By the end you should be able to read any ssh -L or -R command and say three things: where the listener is, who can connect to it, and where the traffic comes out.
+
+Press S for this speaker view, F for full screen.</aside>
+</section>
+
+<!-- 2 -->
+<section>
+  <div class="head"><p class="kicker">Today</p><h2>What we'll cover</h2></div>
+  <div class="agenda">
+    <div><span>01</span>The problem tunnels solve</div>
+    <div><span>05</span>Who can connect to a tunnel</div>
+    <div><span>02</span>Ports, bind addresses, SSH channels</div>
+    <div><span>06</span>Server policy and error messages</div>
+    <div><span>03</span>Local forwarding: <code class="L-c">-L</code></div>
+    <div><span>07</span>Three questions for any tunnel</div>
+    <div><span>04</span>Remote forwarding: <code class="R-c">-R</code></div>
+    <div><span>08</span>The labs</div>
+  </div>
+  <aside class="notes">Quick map. Sections 3 and 4 are the core. Section 5 is where most mistakes happen in the labs.</aside>
+</section>
+
+<!-- 3 -->
+<section>
+  <div class="head"><p class="kicker">01 · The problem</p><h2>The network you'll use in every lab</h2></div>
+  <div class="net" data-net='{"hl":[]}'></div>
+  <div class="caps">
+    <p data-until="0">Four hosts in a line. You sit at the <b>op-station</b>.</p>
+    <p data-step="1" data-until="1">Each host can reach only its <b>neighbours</b>. The op-station can talk to the coworker and the bastion, nothing further.</p>
+    <p data-step="2">Some services listen only on <code>127.0.0.1</code>: the dev app on the op-station, the admin panel on the bastion. Nobody else can reach those directly.</p>
+  </div>
+  <aside class="notes">Walk the line left to right.
+- coworker 192.168.1.30: a file share on port 8000.
+- op-station 192.168.1.20: that's you. Dev app on 127.0.0.1:3000.
+- bastion: two addresses. 203.0.113.10 faces the uplink, 10.0.0.1 faces the corporate network. sshd on port 22, and an admin panel on 127.0.0.1:9090.
+- intranet 10.0.0.20: a wiki on 80 and PostgreSQL on 5432.
+
+The rule for the whole lab: a host only reaches its direct neighbours.</aside>
+</section>
+
+<!-- 4 -->
+<section>
+  <div class="head"><p class="kicker">01 · The problem</p><h2>You need the wiki. You can't reach it.</h2></div>
+  <div class="net" data-net='{"hops":[{"step":1,"kind":"direct","from":"op-station","to":"intranet","fail":true,"stopAt":0.5},{"step":2,"kind":"direct","from":"bastion","to":"intranet","ok":true},{"step":3,"kind":"direct","from":"op-station","to":"bastion","ok":true,"label":"ssh :22"}]}'></div>
+  <div class="caps">
+    <p data-until="0">The op-station wants <code>http://10.0.0.20</code>, the wiki on the intranet server.</p>
+    <p data-step="1" data-until="1"><span class="n bad" aria-label="fails"><svg viewBox="-12 -12 24 24" width="30" height="30" aria-hidden="true"><path d="M-6 -6 L6 6 M6 -6 L-6 6" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/></svg></span><span>A direct connection fails: there's no route from the op-station to 10.0.0.20.</span></p>
+    <p data-step="2" data-until="2"><span class="n ok" aria-label="works"><svg viewBox="-12 -12 24 24" width="34" height="34" aria-hidden="true"><path d="M-8 0 L-3 6 L8 -6" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>But the bastion <b>can</b> reach the wiki. It sits on the corporate network.</span></p>
+    <p data-step="3"><span class="n ok" aria-label="works"><svg viewBox="-12 -12 24 24" width="34" height="34" aria-hidden="true"><path d="M-8 0 L-3 6 L8 -6" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>And you can SSH to the bastion. A tunnel lets that one SSH connection carry your wiki traffic too.</span></p>
+  </div>
+  <aside class="notes">This is the motivating problem. Click through:
+1. Direct connection: no route. Times out.
+2. The bastion can reach the wiki.
+3. You can reach the bastion on port 22.
+
+So the question for the rest of the session: how do we get other traffic through that one SSH connection?</aside>
+</section>
+
+<!-- 5 -->
+<section class="dark divider S">
+  <p class="kicker">02</p>
+  <h2>Foundations</h2>
+  <p class="lede">Three ideas the rest of the session depends on.</p>
+  <aside class="notes">Short refresher. Don't skip bind addresses: they come up in most of the challenges.</aside>
+</section>
+
+<!-- 6 -->
+<section>
+  <div class="head"><p class="kicker">02 · Foundations</p><h2>A connection goes to an address and a port</h2></div>
+  <div class="cards c2" style="align-items:start">
+    <div class="card"><span class="kicker">Client</span><span class="addr">192.168.1.20<span class="muted">:51514</span></span><p>The port on the client side is picked at random. You rarely care about it.</p></div>
+    <div class="card"><span class="kicker">Server</span><span class="addr">10.0.0.20<span class="muted">:80</span></span><p>Something must be <b>listening</b> on that address and port, or the connection is refused.</p></div>
+  </div>
+  <div class="rule T" data-step="1">A tunnel is just a <b>new listener</b> that ssh creates for you. Whatever connects to it gets carried somewhere else.</div>
+  <div class="rule B" data-step="2">Ports below <code>1024</code> are privileged. Listening on them needs root, so <code>-L 80:…</code> needs <code>sudo</code>.</div>
+  <aside class="notes">Every TCP connection has two ends, each an IP and a port. The server end needs a listening socket.
+
+Click 1: the key idea. -L and -R both create listening sockets. That's all a tunnel entrance is.
+
+Click 2: privileged ports. One challenge in the lab is exactly this.</aside>
+</section>
+
+<!-- 7 -->
+<section>
+  <div class="head"><p class="kicker">02 · Foundations</p><h2>A listener's bind address decides who can connect</h2></div>
+  <div class="cards c3">
+    <div class="card L" data-step="1"><span class="addr">127.0.0.1</span><span class="who">loopback</span><p>Only programs on the <b>same host</b>. Even the host's own LAN address is refused.</p><span class="tag no">others: refused</span></div>
+    <div class="card L" data-step="2"><span class="addr">0.0.0.0</span><span class="who">every interface</span><p>Anyone who can reach <b>any</b> of the host's addresses. Also written <code>*</code>.</p><span class="tag yes">neighbours: allowed</span></div>
+    <div class="card L" data-step="3"><span class="addr">10.0.0.1</span><span class="who">one interface</span><p>Only connections that arrive on <b>that</b> address. Useful on hosts with several networks.</p><span class="tag yes">that side only</span></div>
+  </div>
+  <p class="muted" data-step="3" style="font-size:32px">In the diagrams, a listener drawn <b>inside</b> a host box is bound to 127.0.0.1. Drawn on the edge, it accepts outside connections.</p>
+  <aside class="notes">This is the idea students most often get wrong in the labs.
+
+127.0.0.1: same host only. Note the subtle one: on the op-station, connecting to 192.168.1.20:8080 is NOT the same as 127.0.0.1:8080 if the listener is bound to loopback.
+
+0.0.0.0: every interface.
+
+A specific address: only that interface. The bastion has two. Binding to 10.0.0.1 means the corporate side can connect but the uplink side can't. Challenge 7 uses this.
+
+Point out the drawing convention: it's the same in the simulator.</aside>
+</section>
+
+<!-- 8 -->
+<section>
+  <div class="head"><p class="kicker">02 · Foundations</p><h2>One SSH connection carries many channels</h2></div>
+  <div class="chan">
+    <svg viewBox="0 0 1664 470" role="img" aria-label="An SSH connection from op-station to bastion port 22 carrying a shell channel and forwarded channels">
+      <rect x="0" y="120" width="300" height="230" rx="14" fill="#fff" stroke="#3c4a5a" stroke-width="2.5"/>
+      <text x="150" y="225" text-anchor="middle" font-family="IBM Plex Sans Condensed" font-weight="700" font-size="40" fill="#16202b">op-station</text>
+      <text x="150" y="268" text-anchor="middle" font-family="IBM Plex Mono" font-size="22" fill="#5d6b7b">ssh client</text>
+      <rect x="1364" y="120" width="300" height="230" rx="14" fill="#fff" stroke="#3c4a5a" stroke-width="2.5"/>
+      <text x="1514" y="225" text-anchor="middle" font-family="IBM Plex Sans Condensed" font-weight="700" font-size="40" fill="#16202b">bastion</text>
+      <text x="1514" y="268" text-anchor="middle" font-family="IBM Plex Mono" font-size="22" fill="#5d6b7b">sshd :22</text>
+      <g>
+        <rect x="300" y="125" width="1064" height="220" fill="#d3efeb"/>
+        <line x1="300" y1="125" x2="1364" y2="125" stroke="#0f8577" stroke-width="4"/>
+        <line x1="300" y1="345" x2="1364" y2="345" stroke="#0f8577" stroke-width="4"/>
+        <text x="832" y="100" text-anchor="middle" font-family="IBM Plex Sans Condensed" font-weight="700" font-size="30" letter-spacing="2" fill="#0f8577">ONE TCP CONNECTION TO PORT 22 · ENCRYPTED</text>
+      </g>
+      <g data-step="1">
+        <rect x="340" y="150" width="984" height="44" rx="22" fill="#fff" stroke="#3c4a5a" stroke-width="2"/>
+        <text x="370" y="180" font-family="IBM Plex Mono" font-size="22" fill="#16202b">channel 0 · session · your shell</text>
+      </g>
+      <g data-step="2">
+        <rect x="340" y="213" width="984" height="44" rx="22" fill="#dde6fa" stroke="#2d5bc9" stroke-width="2"/>
+        <text x="370" y="243" font-family="IBM Plex Mono" font-size="22" fill="#2d5bc9">channel 2 · direct-tcpip · a -L connection → 10.0.0.20:80</text>
+      </g>
+      <g data-step="3">
+        <rect x="340" y="276" width="984" height="44" rx="22" fill="#f5dcec" stroke="#a63a7f" stroke-width="2"/>
+        <text x="370" y="306" font-family="IBM Plex Mono" font-size="22" fill="#a63a7f">channel 3 · forwarded-tcpip · a -R connection ← back to the op-station</text>
+      </g>
+      <text x="832" y="420" text-anchor="middle" font-family="IBM Plex Mono" font-size="24" fill="#5d6b7b">opened by the op-station → bastion:22</text>
+    </svg>
+  </div>
+  <div class="caps">
+    <p data-until="0">When you run <code>ssh</code>, the client opens <b>one</b> TCP connection to port 22 and encrypts everything on it.</p>
+    <p data-step="1" data-until="1">Your interactive shell is one <b>channel</b> inside that connection.</p>
+    <p data-step="2" data-until="2">Each connection to a <code class="L-c">-L</code> listener becomes another channel, opened by the client.</p>
+    <p data-step="3">Each connection to a <code class="R-c">-R</code> listener becomes a channel opened by the server, back toward the client.</p>
+  </div>
+  <aside class="notes">This is the mental model that makes tunnels less magical.
+
+SSH multiplexes: many independent streams, called channels, inside one encrypted TCP connection.
+- Your shell is a channel.
+- Each -L connection is a "direct-tcpip" channel. The client asks the server to open it.
+- Each -R connection is a "forwarded-tcpip" channel. The server opens it back toward the client.
+
+You'll see these channel numbers in the simulator's step-through and in real error messages, e.g. "channel 2: open failed".</aside>
+</section>
+
+<!-- 9 -->
+<section class="dark divider L">
+  <p class="kicker">03</p>
+  <span class="big">-L</span>
+  <h2>Local forwarding</h2>
+  <p class="lede">Listen on <b>your</b> machine. Come out at the SSH server.</p>
+  <aside class="notes">Local forwarding: the listener is local, on the machine where you typed ssh.</aside>
+</section>
+
+<!-- 10 -->
+<section>
+  <div class="head"><p class="kicker">03 · -L</p><h2>Reading a -L command</h2></div>
+  <div class="anatomy L">
+    <div class="seg k-host"><code>ssh user@203.0.113.10</code><span class="lab" data-step="1" style="--r:2"><b>the SSH server</b>you log in here, and traffic comes out here</span></div>
+    <div class="seg k-flag"><code> -L </code></div>
+    <div class="seg k-listen"><code>8080</code><span class="lab" data-step="2" style="--r:1"><b>listen port</b>opened on the op-station</span></div>
+    <div class="seg"><code class="colon">:</code></div>
+    <div class="seg k-dest"><code>10.0.0.20:80</code><span class="lab" data-step="3" style="--r:0"><b>destination</b>the SSH server connects here</span></div>
+  </div>
+  <div class="spacer"></div>
+  <div class="rule L" data-step="4">Full form: <code>-L [bind_address:]listen_port:dest_host:dest_port</code>. With no bind address, the listener is on <code>127.0.0.1</code>.</div>
+  <aside class="notes">Break it into pieces. Click through each label.
+1. Who you SSH to. This host is where the forwarded traffic comes out.
+2. The listen port: ssh opens 127.0.0.1:8080 on your machine.
+3. The destination: written from the SSH server's point of view. We'll come back to that.
+4. Optional bind address in front. Default is loopback.</aside>
+</section>
+
+<!-- 11 -->
+<section>
+  <div class="toprow"><div class="head"><p class="kicker">03 · -L</p><h2>One packet through <span style="white-space:nowrap">-L</span></h2></div>
+  <p class="cmd"><span class="pr">$</span> ssh user@203.0.113.10 <span class="L-c">-L 8080:10.0.0.20:80</span></p></div>
+  <div class="net" data-net='{"tunnel":true,"listeners":[{"host":"op-station","type":"L","scope":"lo","port":8080,"exit":"10.0.0.20:80"}],"hops":[{"step":1,"kind":"in","from":"op-station","lst":0},{"step":2,"kind":"event","at":"lst"},{"step":3,"kind":"tunnel","lst":0},{"step":4,"kind":"event","at":"exit","far":"bastion"},{"step":5,"kind":"out","far":"bastion","dest":"intranet","ok":true}]}'></div>
+  <div class="caps">
+    <p data-until="0">ssh is running. It holds the SSH connection open and listens on <code>127.0.0.1:8080</code> on the op-station.</p>
+    <p data-step="1" data-until="1"><span class="n in">1</span><span>The browser on the op-station connects to <code>127.0.0.1:8080</code>. Plaintext, but it never leaves the host.</span></p>
+    <p data-step="2" data-until="2"><span class="n ev">2</span><span>The <b>ssh client</b> accepts it and asks the bastion to open a channel to <code>10.0.0.20:80</code>.</span></p>
+    <p data-step="3" data-until="3"><span class="n t">3</span><span>The data crosses to the bastion <b>encrypted</b>, inside the existing SSH connection.</span></p>
+    <p data-step="4" data-until="4"><span class="n ev">4</span><span><b>sshd</b> on the bastion decrypts it and reads the destination: <code>10.0.0.20:80</code>.</span></p>
+    <p data-step="5"><span class="n out">5</span><span>The bastion opens a <b>new</b> plaintext TCP connection to the wiki. Replies travel back the same way.</span></p>
+  </div>
+  <aside class="notes">The key slide. Go slowly, one click per hop. Colours match the simulator: amber to the tunnel opening, teal inside SSH, purple from the tunnel exit to the destination.
+
+1. The browser connects to the local listener. It doesn't know a tunnel exists.
+2. ssh accepts and asks for a direct-tcpip channel.
+3. Data travels encrypted through the existing connection.
+4. sshd decrypts and reads where to go.
+5. The bastion makes a brand-new TCP connection. To the wiki, the request comes from the bastion, not from you.
+
+Ask: what source IP does the wiki see? (10.0.0.1, the bastion.)
+
+After this slide, consider showing the same thing live in the simulator with Step.</aside>
+</section>
+
+<!-- 12 -->
+<section>
+  <div class="toprow"><div class="head"><p class="kicker">03 · -L</p><h2>Whose 127.0.0.1?</h2></div>
+  <p class="cmd"><span class="pr">$</span> ssh user@203.0.113.10 <span class="L-c">-L 9090:127.0.0.1:9090</span></p></div>
+  <div class="net" data-net='{"tunnel":true,"listeners":[{"host":"op-station","type":"L","scope":"lo","port":9090,"exit":"127.0.0.1:9090"}],"hops":[{"step":2,"kind":"in","from":"op-station","lst":0},{"step":2,"kind":"tunnel","lst":0,"same":true},{"step":3,"kind":"out","far":"bastion","dest":"bastion","ok":true}]}'></div>
+  <div class="caps">
+    <p data-until="0">The destination is <code>127.0.0.1:9090</code>. Which machine is that?</p>
+    <p data-step="1" data-until="1">Think about <b>who</b> opens the final connection…</p>
+    <p data-step="2" data-until="2">The op-station connects to its listener, and the data goes through the tunnel as before.</p>
+    <p data-step="3"><span class="n ok" aria-label="works"><svg viewBox="-12 -12 24 24" width="34" height="34" aria-hidden="true"><path d="M-8 0 L-3 6 L8 -6" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>The bastion opens the connection, so <code>127.0.0.1</code> means <b>the bastion itself</b>: its admin panel.</span></p>
+  </div>
+  <div class="rule L" data-step="3" style="font-size:34px;padding:18px 28px">With <code>-L</code>, the <b>SSH server</b> resolves the destination. Names and addresses are read from its point of view.</div>
+  <aside class="notes">Ask the room before clicking: where does 127.0.0.1:9090 go? Most people say "my own machine". Let them commit to an answer.
+
+Click 1: hint. Who makes the final connection?
+Click 2: the trip through the tunnel.
+Click 3: the bastion makes the connection, so loopback is the bastion. This reaches a service that's only on the bastion's loopback. It's challenge 2 in the lab.
+
+Same rule for host names: "intranet" is looked up by the bastion's DNS, not yours.</aside>
+</section>
+
+<!-- 13 -->
+<section>
+  <div class="toprow"><div class="head"><p class="kicker">03 · -L</p><h2>A common mistake</h2></div>
+  <p class="cmd"><span class="pr">$</span> ssh user@203.0.113.10 <span class="L-c">-L 8080:192.168.1.20:3000</span></p></div>
+  <div class="net" data-net='{"tunnel":true,"listeners":[{"host":"op-station","type":"L","scope":"lo","port":8080,"exit":"192.168.1.20:3000","bad":true}],"hops":[{"step":1,"kind":"in","from":"op-station","lst":0},{"step":1,"kind":"tunnel","lst":0,"same":true},{"step":2,"kind":"out","far":"bastion","dest":"op-station","fail":true,"stopAt":0.55}]}'></div>
+  <div class="caps">
+    <p data-until="0">Goal: reach the op-station's own dev app on port 3000 through the tunnel.</p>
+    <p data-step="1" data-until="1">The packet reaches the bastion fine…</p>
+    <p data-step="2"><span class="n bad" aria-label="fails"><svg viewBox="-12 -12 24 24" width="30" height="30" aria-hidden="true"><path d="M-6 -6 L6 6 M6 -6 L-6 6" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/></svg></span><span>…but the <b>bastion</b> can't reach <code>192.168.1.20</code>. It isn't on the home LAN. <span class="err">channel 2: open failed: connect failed</span></span></p>
+  </div>
+  <aside class="notes">The destination is reached from the bastion, so it has to be something the bastion can reach. The op-station's LAN address isn't.
+
+Note the error appears in the ssh client's output only when something actually uses the tunnel, not when you run ssh. The ssh command itself "succeeds". That confuses students: the tunnel is up, but every connection through it fails.
+
+(And this isn't what -L is for anyway. Sending traffic from the bastion side to the op-station is the job of -R, next.)</aside>
+</section>
+
+<!-- 14 -->
+<section>
+  <div class="head"><p class="kicker">03 · -L</p><h2>What's actually encrypted?</h2></div>
+  <div class="segbar">
+    <div class="a" data-step="1"><h3 class="p-c">Plaintext</h3><span class="route">browser → 127.0.0.1:8080</span><span>On the op-station's loopback. Never on a wire.</span></div>
+    <div class="b" data-step="2"><h3>Encrypted</h3><span class="route">op-station ⇄ bastion:22</span><span>Inside the SSH connection, across the uplink.</span></div>
+    <div class="c" data-step="3"><h3 class="e-c">Plaintext</h3><span class="route">bastion → 10.0.0.20:80</span><span>A normal connection on the corporate network.</span></div>
+  </div>
+  <div class="rule T" data-step="4">SSH protects only the hop between the SSH client and the SSH server. Anything after the tunnel exit travels as it would without SSH.</div>
+  <aside class="notes">A misconception to correct early: "it's tunnelled, so it's encrypted end to end". It isn't. Only the middle segment is.
+
+If the destination service is plain HTTP, the last hop on the corporate network is plain HTTP. That matters both for confidentiality and for what a defender on that network can see.</aside>
+</section>
+
+<!-- 15 -->
+<section class="dark divider R">
+  <p class="kicker">04</p>
+  <span class="big">-R</span>
+  <h2>Remote forwarding</h2>
+  <p class="lede">Listen on the <b>SSH server</b>. Come out at your machine.</p>
+  <aside class="notes">Remote forwarding reverses where the listener is. Same command shape, opposite ends.</aside>
+</section>
+
+<!-- 16 -->
+<section>
+  <div class="head"><p class="kicker">04 · -R</p><h2>Reading a -R command</h2></div>
+  <div class="anatomy R">
+    <div class="seg k-host"><code>ssh user@203.0.113.10</code><span class="lab" data-step="1" style="--r:2"><b>the SSH server</b>the listener opens here</span></div>
+    <div class="seg k-flag"><code> -R </code></div>
+    <div class="seg k-listen"><code>8000</code><span class="lab" data-step="2" style="--r:1"><b>listen port</b>opened on the bastion</span></div>
+    <div class="seg"><code class="colon">:</code></div>
+    <div class="seg k-dest"><code>127.0.0.1:3000</code><span class="lab" data-step="3" style="--r:0"><b>destination</b>the SSH client connects here</span></div>
+  </div>
+  <div class="spacer"></div>
+  <div class="rule R" data-step="4">The listener is at the server, so the destination is resolved by the <b>client</b>. Here <code>127.0.0.1</code> means the op-station.</div>
+  <aside class="notes">Identical syntax, mirrored meaning.
+1. Still the SSH server you log into.
+2. The listen port opens on the bastion now.
+3. The destination is reached from the op-station, the SSH client.
+4. So 127.0.0.1 here is the op-station: this exposes the op-station's dev app on the bastion.
+
+Typical uses: a webhook or callback that must reach your dev machine; letting a machine behind NAT be reached through a server.</aside>
+</section>
+
+<!-- 17 -->
+<section>
+  <div class="toprow"><div class="head"><p class="kicker">04 · -R</p><h2>One packet through <span style="white-space:nowrap">-R</span></h2></div>
+  <p class="cmd"><span class="pr">$</span> ssh user@203.0.113.10 <span class="R-c">-R 8000:127.0.0.1:3000</span></p></div>
+  <div class="net" data-net='{"tunnel":true,"listeners":[{"host":"bastion","type":"R","scope":"lo","port":8000,"exit":"127.0.0.1:3000"}],"hops":[{"step":1,"kind":"in","from":"bastion","lst":0},{"step":2,"kind":"event","at":"lst"},{"step":3,"kind":"tunnel","lst":0},{"step":4,"kind":"event","at":"exit","far":"op-station"},{"step":5,"kind":"out","far":"op-station","dest":"op-station","ok":true}]}'></div>
+  <div class="caps">
+    <p data-until="0">This time the listener is on the bastion: <code>127.0.0.1:8000</code>.</p>
+    <p data-step="1" data-until="1"><span class="n in">1</span><span>A job on the bastion calls <code>http://127.0.0.1:8000</code>.</span></p>
+    <p data-step="2" data-until="2"><span class="n ev">2</span><span><b>sshd</b> on the bastion accepts it and opens a channel <b>back</b> to the op-station.</span></p>
+    <p data-step="3" data-until="3"><span class="n t">3</span><span>The data crosses bastion → op-station, the <b>opposite</b> way to how the SSH connection was opened.</span></p>
+    <p data-step="4" data-until="4"><span class="n ev">4</span><span>The <b>ssh client</b> decrypts it. To the op-station, <code>127.0.0.1</code> means itself.</span></p>
+    <p data-step="5"><span class="n out">5</span><span>The op-station connects to its own dev app on port 3000, and the reply goes back the same way.</span></p>
+  </div>
+  <aside class="notes">Point at step 3 and pause. The SSH connection was opened from the op-station to the bastion, but this data starts at the bastion and flows back. That's why -R gets past firewalls that block inbound connections to the op-station: nothing ever connects inbound to it.
+
+This is challenge 4 in the lab, "Webhook callback".</aside>
+</section>
+
+<!-- 18 -->
+<section>
+  <div class="head"><p class="kicker">04 · -R</p><h2>-L and -R side by side</h2></div>
+  <table class="t">
+    <tr><th></th><th><span class="L-c">-L</span> local</th><th><span class="R-c">-R</span> remote</th></tr>
+    <tr><td><b>Listener opens on</b></td><td>the SSH client (op-station)</td><td>the SSH server (bastion)</td></tr>
+    <tr><td><b>Destination resolved by</b></td><td>the SSH server</td><td>the SSH client</td></tr>
+    <tr><td><b>Channel opened by</b></td><td>the client (direct-tcpip)</td><td>the server (forwarded-tcpip)</td></tr>
+    <tr><td><b>Use it to</b></td><td>reach a service behind the server</td><td>expose your service at the server</td></tr>
+    <tr><td><b>Example</b></td><td><code>-L 8080:10.0.0.20:80</code></td><td><code>-R 8000:127.0.0.1:3000</code></td></tr>
+  </table>
+  <div class="rule" data-step="1">One rule covers both: the listener is at one end, and the destination is <b>always read from the other end</b>.</div>
+  <aside class="notes">Leave this up for a minute. If students remember one sentence, it's the one at the bottom.</aside>
+</section>
+
+<!-- 19 -->
+<section class="dark divider S">
+  <p class="kicker">05</p>
+  <h2>Who can connect<br>to a tunnel?</h2>
+  <p class="lede">The bind address again, and who gets to choose it.</p>
+  <aside class="notes">Back to bind addresses. For -L you choose. For -R, the server can overrule you.</aside>
+</section>
+
+<!-- 20 -->
+<section>
+  <div class="toprow"><div class="head"><p class="kicker">05 · Who can connect</p><h2>Sharing a -L tunnel with a coworker</h2></div></div>
+  <div class="stack">
+  <div class="net" data-until="1" data-net='{"tunnel":true,"listeners":[{"host":"op-station","type":"L","scope":"lo","port":5432,"exit":"10.0.0.20:5432"}],"hops":[{"step":1,"kind":"in","from":"coworker","lst":0,"fail":true,"stopAt":0.88}]}'></div>
+  <div class="net" data-step="2" data-net='{"tunnel":true,"listeners":[{"host":"op-station","type":"L","scope":"all","port":5432,"exit":"10.0.0.20:5432"}],"hops":[{"step":3,"kind":"in","from":"coworker","lst":0},{"step":3,"kind":"tunnel","lst":0,"same":true},{"step":3,"kind":"out","far":"bastion","dest":"intranet","ok":true,"same":true}]}'></div>
+  </div>
+  <div class="caps">
+    <p data-until="0"><code>-L 5432:10.0.0.20:5432</code> listens on <code>127.0.0.1</code> by default.</p>
+    <p data-step="1" data-until="1"><span class="n bad" aria-label="fails"><svg viewBox="-12 -12 24 24" width="30" height="30" aria-hidden="true"><path d="M-6 -6 L6 6 M6 -6 L-6 6" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/></svg></span><span>The coworker connects to <code>192.168.1.20:5432</code>: <b>refused</b>. Nothing listens on that address.</span></p>
+    <p data-step="2" data-until="2">Add a bind address: <code>-L 0.0.0.0:5432:10.0.0.20:5432</code>, or the <code>-g</code> flag.</p>
+    <p data-step="3"><span class="n ok" aria-label="works"><svg viewBox="-12 -12 24 24" width="34" height="34" aria-hidden="true"><path d="M-8 0 L-3 6 L8 -6" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Now the coworker's connection is accepted and carried to PostgreSQL.</span></p>
+  </div>
+  <aside class="notes">Default -L listeners are loopback only. That's a safe default: you don't accidentally open a hole into the corporate network for everyone on your LAN.
+
+To share it, bind to 0.0.0.0 (or the LAN address 192.168.1.20), or use -g.
+
+Discussion: is sharing a good idea? Anyone who can reach your op-station can now reach the database through your SSH login. This is challenge 3.</aside>
+</section>
+
+<!-- 21 -->
+<section>
+  <div class="head"><p class="kicker">05 · Who can connect</p><h2>For -R, the server decides: <code>GatewayPorts</code></h2></div>
+  <p class="muted" style="font-size:32px">Set in the bastion's <code>/etc/ssh/sshd_config</code>. The client asks for <code class="R-c" style="white-space:nowrap">-R 0.0.0.0:8000:127.0.0.1:3000</code>:</p>
+  <table class="t">
+    <tr><th>GatewayPorts</th><th>Listener is bound to</th><th>What it means</th></tr>
+    <tr data-step="1"><td><code>no</code> <span class="muted">(default)</span></td><td><code>127.0.0.1:8000</code></td><td>Your <code>0.0.0.0</code> is <b>ignored</b>. Only the bastion itself can connect.</td></tr>
+    <tr data-step="2"><td><code>yes</code></td><td><code>0.0.0.0:8000</code></td><td>Every -R listener is open to everyone, <b>whatever the client asks for</b>.</td></tr>
+    <tr data-step="3"><td><code>clientspecified</code></td><td><code>0.0.0.0:8000</code></td><td>The client's bind address is used. No bind address means <code>127.0.0.1</code>.</td></tr>
+  </table>
+  <div class="rule B" data-step="4">With <code>yes</code>, even <code>-R 127.0.0.1:8000:…</code> is exposed on every interface of the bastion.</div>
+  <aside class="notes">The surprise: with -R, your requested bind address is only a request. sshd has the final say.
+
+no: always loopback. The ssh client doesn't even get a clear error; the forward just binds to loopback. (The simulator prints a note.)
+yes: always all interfaces. Even if you asked for loopback.
+clientspecified: honours what you asked for.
+
+Challenges 5, 6 and 7 are about this. Challenge 6, "Close the exposure", is the "yes" trap.</aside>
+</section>
+
+<!-- 22 -->
+<section class="dark divider S">
+  <p class="kicker">06</p>
+  <h2>Server policy<br>and error messages</h2>
+  <aside class="notes">Two more things before the labs: the server can refuse forwarding entirely, and you need to recognise the error messages.</aside>
+</section>
+
+<!-- 23 -->
+<section>
+  <div class="head"><p class="kicker">06 · Policy</p><h2><code>AllowTcpForwarding</code> on the server</h2></div>
+  <table class="t" style="max-width:1300px">
+    <tr><th>AllowTcpForwarding</th><th><span class="L-c">-L</span> allowed</th><th><span class="R-c">-R</span> allowed</th></tr>
+    <tr data-step="1"><td><code>yes</code> <span class="muted">(default)</span></td><td class="yes">yes</td><td class="yes">yes</td></tr>
+    <tr data-step="2"><td><code>local</code></td><td class="yes">yes</td><td class="no">no</td></tr>
+    <tr data-step="3"><td><code>remote</code></td><td class="no">no</td><td class="yes">yes</td></tr>
+    <tr data-step="4"><td><code>no</code></td><td class="no">no</td><td class="no">no</td></tr>
+  </table>
+  <p class="muted" data-step="5" style="font-size:32px">Read the names from the client's side: <code>local</code> allows <b>local</b> forwarding (<code>-L</code>). Disabling forwarding here doesn't stop a user with a shell from running their own relay. The redirection lab shows how.</p>
+  <aside class="notes">Server-side policy. The naming trips people up: "local" means local forwarding is allowed, i.e. -L, and -R is blocked.
+
+Challenge 9, "Policy says no", sets this to remote and asks you to work within it.
+
+The last point sets up the Non-SSH Redirection Lab: this setting only controls sshd's own forwarding. Someone with a shell can run socat or similar.</aside>
+</section>
+
+<!-- 24 -->
+<section>
+  <div class="head"><p class="kicker">06 · Errors</p><h2>Messages you'll see, and what they mean</h2></div>
+  <table class="t">
+    <tr><th>Message</th><th>Meaning</th></tr>
+    <tr data-step="1"><td class="err">bind [127.0.0.1]:80: Permission denied</td><td>A port below 1024 on your machine. Use <code>sudo</code> or a higher port.</td></tr>
+    <tr data-step="2"><td class="err">bind [127.0.0.1]:3000: Address already in use</td><td>Something already listens there. Pick another port.</td></tr>
+    <tr data-step="3"><td class="err">Warning: remote port forwarding failed for listen port 8000</td><td>sshd refused your <code>-R</code>: policy, port in use, or a privileged port.</td></tr>
+    <tr data-step="4"><td class="err">channel 2: open failed: administratively prohibited</td><td>sshd's <code>AllowTcpForwarding</code> blocks this <code>-L</code>.</td></tr>
+    <tr data-step="5"><td class="err">channel 2: open failed: connect failed: …</td><td>The far end can't reach the destination: refused, timed out, or unknown name.</td></tr>
+  </table>
+  <aside class="notes">Split these in two groups.
+- The first three appear right when you run ssh: the listener couldn't be created.
+- The last two appear later, only when something connects through the tunnel: the listener exists but the far side couldn't open the onward connection.
+
+Students often think "ssh connected, so my tunnel works". The channel errors say otherwise.</aside>
+</section>
+
+<!-- 25 -->
+<section>
+  <div class="head"><p class="kicker">06 · Flags</p><h2>Useful options</h2></div>
+  <table class="t">
+    <tr><th>Option</th><th>What it does</th></tr>
+    <tr><td><code>-N</code></td><td>Don't start a shell. The connection stays open just for forwarding.</td></tr>
+    <tr><td><code>-f</code></td><td>Go to the background after logging in. Usually used with <code>-N</code>.</td></tr>
+    <tr><td><code>-g</code></td><td>Let other hosts connect to your <code>-L</code> listeners (bind to all interfaces).</td></tr>
+    <tr><td><code>-o ExitOnForwardFailure=yes</code></td><td>Quit if any forward can't be set up, instead of carrying on without it.</td></tr>
+    <tr><td><code>-L … -L … -R …</code></td><td>Several forwards in one command, all through the same connection.</td></tr>
+  </table>
+  <p class="cmd" style="font-size:34px"><span class="pr">$</span> ssh -N -o ExitOnForwardFailure=yes user@203.0.113.10 \
+      <span class="L-c">-L 8080:10.0.0.20:80</span> <span class="R-c">-R 8000:127.0.0.1:3000</span></p>
+  <aside class="notes">-N is the one people use most for tunnels.
+
+ExitOnForwardFailure is worth recommending: without it, ssh logs in happily even if one of your forwards failed, and you only notice later.
+
+The simulator accepts all of these, plus sudo.</aside>
+</section>
+
+<!-- 26 -->
+<section class="dark">
+  <div class="head"><p class="kicker">07 · Recap</p><h2>Three questions for any tunnel</h2></div>
+  <div class="qs">
+    <div data-step="1"><span class="q">1</span><div><h3>Where is the listener?</h3><p><code class="L-c" style="color:#79a0f5">-L</code>: on the SSH client. <code style="color:#e27cbc">-R</code>: on the SSH server.</p></div></div>
+    <div data-step="2"><span class="q">2</span><div><h3>Who can connect to it?</h3><p>The bind address: yours for <code>-L</code>, filtered by <code>GatewayPorts</code> for <code>-R</code>.</p></div></div>
+    <div data-step="3"><span class="q">3</span><div><h3>Where does the traffic come out, and who resolves the destination?</h3><p>Always the other end from the listener. Its <code>127.0.0.1</code>, its DNS, its routes.</p></div></div>
+  </div>
+  <aside class="notes">Ask these three questions out loud for any command in the labs before running it. Nearly every failed challenge comes down to one of them.</aside>
+</section>
+
+<!-- 27 -->
+<section>
+  <div class="head"><p class="kicker">07 · Responsibility</p><h2>Tunnels go around network controls</h2></div>
+  <div class="cards c2">
+    <div class="card T"><h3>Why it matters</h3><p>A tunnel lets traffic reach places a firewall was meant to keep apart, using a connection that's allowed.</p><p>Only build them on systems you're authorised to use, and within your organisation's policy.</p></div>
+    <div class="card B"><h3>What defenders look at</h3><p>Long-lived SSH sessions, unexpected listening ports, and servers with <code>GatewayPorts yes</code> or forwarding left on.</p><p>Hardening: <code>AllowTcpForwarding no</code> where it isn't needed, per user with <code>Match</code> blocks.</p></div>
+  </div>
+  <aside class="notes">Adjust this slide to your course context.
+
+The point: tunnelling is a standard admin tool and a standard attacker technique. Knowing both sides makes you better at either job.</aside>
+</section>
+
+<!-- 28 -->
+<section class="labs">
+  <div class="head"><p class="kicker">08 · The labs</p><h2>Four labs, in order</h2></div>
+  <div class="cards c4">
+    <div class="card L"><span class="lvl">Start here</span><h3>Basic SSH Tunnel Lab</h3><p>The network from today. <code>-L</code>, <code>-R</code>, bind addresses, sshd_config. Nine challenges.</p><span class="url">/tunnels/</span></div>
+    <div class="card L"><span class="lvl">Next</span><h3>Advanced SSH Tunnel Lab</h3><p>Build your own network. Several SSH sessions at once, chained through earlier tunnels.</p><span class="url">/tunnels/advanced/</span></div>
+    <div class="card R"><span class="lvl">Then</span><h3>Non-SSH Redirection Lab</h3><p>Relays without SSH: <code>socat</code>, <code>ncat</code>, <code>nc</code> with a named pipe, Windows <code>netsh portproxy</code>.</p><span class="url">/tunnels/redirect/</span></div>
+    <div class="card T"><span class="lvl">Last</span><h3>Tunnel/Redirection Sandbox</h3><p>Everything combined: SSH tunnels and redirectors chained across Linux and Windows hosts.</p><span class="url">/tunnels/final/</span></div>
+  </div>
+  <p class="muted" style="font-size:32px">All at <code style="color:var(--ink)">justinbergman.github.io/tunnels</code>. Each page has a Lab menu at the top for switching between them.</p>
+  <aside class="notes">Every lab page has a Lab menu at the top for moving between them.
+
+Today: the Basic lab. Do the Sandbox examples first, then the Challenges tab. Hints and solutions are there, but try first.</aside>
+</section>
+
+<!-- 29 -->
+<section>
+  <div class="head"><p class="kicker">08 · The labs</p><h2>How to use the simulator</h2></div>
+  <div class="cards c2">
+    <div class="card"><h3>1 · Type a real command</h3><p>The terminal runs on the op-station. Type <code>ssh user@203.0.113.10 -L …</code> and press Run. Listeners appear on the diagram.</p></div>
+    <div class="card"><h3>2 · Send a packet</h3><p>Pick where it starts and where it's sent, then <b>Send packet</b>, or <b>Step ▸</b> to go one hop at a time, like today's slides.</p></div>
+    <div class="card"><h3>3 · Change sshd_config</h3><p>Switch the bastion's <code>GatewayPorts</code> and <code>AllowTcpForwarding</code> and see what your command does now.</p></div>
+    <div class="card"><h3>4 · Solve the challenges</h3><p>Each one runs test connections and shows which passed and why the others failed.</p></div>
+  </div>
+  <aside class="notes">If there's time, switch to the simulator now and do challenge 1 together.</aside>
+</section>
+
+<!-- 30 -->
+<section class="dark title-slide">
+  <p class="kicker">Your turn</p>
+  <h1 style="font-size:140px">Open the Basic lab</h1>
+  <p class="cmdline" style="font-size:52px">justinbergman.github.io/tunnels/</p>
+  <p class="lede">Remember the three questions: where's the listener, who can connect, where does it come out?</p>
+  <aside class="notes">Leave this up while students open the lab.</aside>
+</section>
+
+</div>
+
+<script>
+(function(){
+const NS='http://www.w3.org/2000/svg';
+const $=s=>document.querySelector(s);
+function el(tag,a,parent){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(parent)parent.appendChild(e);return e;}
+function tx(parent,x,y,s,cls,anchor){const t=el('text',{x,y,class:cls,'text-anchor':anchor||'middle'},parent);t.textContent=s;return t;}
+
+/* ---------- network diagram builder ---------- */
+// Same four hosts and conventions as the Basic lab. Coordinates are in a 1664x520 viewBox.
+const HOSTS={
+  coworker:{x:150,ip:'192.168.1.30',sv:'file share :8000'},
+  'op-station':{x:590,ip:'192.168.1.20',sv:'dev app 127.0.0.1:3000'},
+  bastion:{x:1074,ip:'203.0.113.10 · 10.0.0.1',sv:'admin 127.0.0.1:9090'},
+  intranet:{x:1514,ip:'10.0.0.20',sv:'wiki :80 · postgres :5432'}
+};
+const ORDER=['coworker','op-station','bastion','intranet'];
+const Y=236,HW=142,HH=80,TOP=Y-HH,BOT=Y+HH,TY=Y-30,LY=Y+34;
+const OPR=HOSTS['op-station'].x+HW, BAL=HOSTS.bastion.x-HW; // inner edges facing the tunnel
+const adj=(a,b)=>Math.abs(ORDER.indexOf(a)-ORDER.indexOf(b))===1;
+const edge=(a,b)=>HOSTS[a].x+(HOSTS[b].x>HOSTS[a].x?HW:-HW);
+const arc=(sx,sy,ex,ey,peak)=>`M${sx} ${sy} C ${sx} ${peak}, ${ex} ${peak}, ${ex} ${ey}`;
+function lstX(l){
+  if(l.host==='op-station') return l.scope==='lo'?OPR-24:OPR+22;
+  return l.scope==='lo'?BAL+24:BAL-22;
+}
+function loopD(h){const x=HOSTS[h].x;return `M${x-70} ${TOP} C ${x-90} 40, ${x+90} 40, ${x+70} ${TOP}`;}
+function hopD(h,cfg){
+  const L=cfg.listeners||[];
+  if(h.kind==='in'){
+    const l=L[h.lst],cx=lstX(l),cy=TY-14;
+    if(h.from===l.host) return arc(HOSTS[h.from].x+(cx>HOSTS[h.from].x?-20:20),TOP,cx,cy,50);
+    return arc(HOSTS[h.from].x,TOP,cx,cy,adj(h.from,l.host)?30:16);
+  }
+  if(h.kind==='tunnel'){
+    const l=L[h.lst],cx=lstX(l);
+    return l.host==='op-station'?`M${cx} ${TY} L${BAL} ${TY}`:`M${cx} ${TY} L${OPR} ${TY}`;
+  }
+  if(h.kind==='out'){
+    const F=h.far,D=h.dest,inX=F==='bastion'?BAL:OPR,dir=F==='bastion'?1:-1,fx=HOSTS[F].x;
+    const into=`M${inX} ${TY} L${inX+dir*36} ${TY}`;
+    if(D===F) return `${into} C ${inX+dir*36} 40, ${fx+dir*40} 40, ${fx+dir*40} ${TOP}`;
+    if(adj(F,D)&&ORDER.indexOf(D)-ORDER.indexOf(F)===dir) return `${into} M${fx+dir*HW} ${LY} L${edge(D,F)} ${LY}`;
+    // back across the uplink, toward the other end of the tunnel
+    return `${into} M${inX} ${LY} L${edge(D,F)} ${LY}`;
+  }
+  if(h.kind==='direct'){
+    if(h.from===h.to) return loopD(h.from);
+    if(adj(h.from,h.to)) return `M${edge(h.from,h.to)} ${LY} L${edge(h.to,h.from)} ${LY}`;
+    return arc(HOSTS[h.from].x,TOP,HOSTS[h.to].x,TOP,16);
+  }
+  return '';
+}
+function eventXY(h,cfg){
+  const L=cfg.listeners||[];
+  if(h.at==='lst'){const l=L[h.lst||0];return [lstX(l),TY];}
+  return [h.far==='bastion'?BAL+12:OPR-12,TY];
+}
+function badge(g,host,text,cls,row){
+  const H=HOSTS[host],w=Math.max(120,text.length*13.4+28),y=BOT+18+row*46;
+  const b=el('g',{class:'bdg '+cls},g);
+  el('rect',{x:H.x-w/2,y,width:w,height:36,rx:6},b);
+  tx(b,H.x,y+26,text);
+}
+function buildNet(div){
+  const cfg=JSON.parse(div.dataset.net||'{}');
+  const svg=el('svg',{viewBox:'0 0 1664 520',role:'img','aria-label':'Network diagram: coworker, op-station, bastion and intranet server in a line'});
+  const g=el('g',{},svg);
+  [[365,'HOME LAN','192.168.1.0/24'],[832,'UPLINK','203.0.113.0/24'],[1299,'CORP INTERNAL','10.0.0.0/24']].forEach(([x,a,b])=>{
+    el('line',{x1:x-70,y1:458,x2:x+70,y2:458,class:'zline'},g);
+    tx(g,x,488,a,'zone-l');tx(g,x,514,b,'zone-s');
+  });
+  for(let i=0;i<3;i++) el('line',{x1:edge(ORDER[i],ORDER[i+1]),y1:LY,x2:edge(ORDER[i+1],ORDER[i]),y2:LY,class:'link'},g);
+  if(cfg.tunnel){
+    const tg=el('g',{},g);
+    if(cfg.tunnelStep) tg.dataset.step=cfg.tunnelStep;
+    el('path',{d:`M${OPR} ${TY} L${BAL} ${TY}`,class:'tube'},tg);
+    el('path',{d:`M${OPR+6} ${TY} L${BAL-6} ${TY}`,class:'tube-i'},tg);
+    tx(tg,832,TY-58,'SSH CONNECTION','tube-l');
+    tx(tg,832,TY-30,'op-station → :22','tube-s');
+  }
+  ORDER.forEach(id=>{
+    const H=HOSTS[id];
+    el('rect',{x:H.x-HW,y:TOP,width:HW*2,height:HH*2,rx:12,class:'box'+((cfg.hl||[]).includes(id)?' hl':'')},g);
+    tx(g,H.x,Y-8,id,'nm');
+    tx(g,H.x,Y+28,H.ip,H.ip.length>15?'ip sm':'ip');
+    tx(g,H.x,Y+58,H.sv,'sv');
+  });
+  const rows={};
+  (cfg.listeners||[]).forEach(l=>{
+    el('circle',{cx:lstX(l),cy:TY,r:12,class:'lst '+l.type},g);
+    const r1=rows[l.host]=(rows[l.host]||0);rows[l.host]++;
+    badge(g,l.host,`-${l.type}  ${l.scope==='lo'?'127.0.0.1':'0.0.0.0'}:${l.port}`,l.type,r1);
+    const far=l.host==='op-station'?'bastion':'op-station';
+    const r2=rows[far]=(rows[far]||0);rows[far]++;
+    badge(g,far,`-${l.type}  ↦ ${l.exit}`,l.type+' exit'+(l.bad?' fail':''),r2);
+  });
+  // hops: path + a packet that rides it. A packet stays visible until the next moving hop starts.
+  const layer=el('g',{},svg);
+  const hops=cfg.hops||[];
+  const moving=hops.map((h,i)=>({h,i})).filter(o=>o.h.kind!=='event');
+  hops.forEach((h,i)=>{
+    if(h.kind==='event'){
+      const [x,y]=eventXY(h,cfg);
+      const c=el('circle',{cx:x,cy:y,r:16,class:'pulse'},layer);c.dataset.step=h.step;c.dataset.until=h.step;
+      return;
+    }
+    const kind=h.kind==='direct'?'direct':h.kind;
+    const p=el('path',{d:hopD(h,cfg),class:'hop '+kind+(h.fail?' fail':'')},layer);
+    p.dataset.step=h.step;p.dataset.hop='h'+i;
+    if(h.label){
+      const m=hopD(h,cfg).match(/M(\S+) (\S+) L(\S+) (\S+)/);
+      if(m){const t=tx(layer,(+m[1]+ +m[3])/2,+m[2]+40,h.label,'note');t.dataset.step=h.step;}
+    }
+    const k=moving.findIndex(o=>o.i===i),next=moving[k+1];
+    const pk=el('g',{class:'pkt '+kind},layer);
+    el('circle',{r:26,class:'ring'},pk);el('circle',{r:13},pk);
+    pk.dataset.step=h.step;pk.dataset.path='h'+i;pk.dataset.stop=h.fail?(h.stopAt||1):1;
+    if(h.same) pk.dataset.chain='1';
+    if(next&&next.h.step>h.step) pk.dataset.until=next.h.step-1;
+    else if(next) pk.dataset.until=h.step; // next hop in the same click: hand over
+    if(h.fail){pk.dataset.dead='1';const m=el('g',{class:'mark bad'},layer);m.dataset.step=h.step;m.dataset.at='h'+i;el('circle',{r:22},m);el('path',{d:'M-8 -8 L8 8 M8 -8 L-8 8',class:'mk'},m);}
+    if(h.ok){
+      const dest=h.kind==='out'?h.dest:h.to,H=HOSTS[dest];
+      const mx=dest==='op-station'?H.x-HW+6:H.x+HW-6;
+      const m=el('g',{class:'mark ok',transform:`translate(${mx} ${TOP+6})`},layer);m.dataset.step=h.step;
+      el('circle',{r:22},m);el('path',{d:'M-10 0 L-3 8 L10 -8',class:'mk'},m);
+    }
+  });
+  div.appendChild(svg);
+}
+
+/* ---------- deck ---------- */
+const SRC=[...document.querySelectorAll('#slides > section')];
+SRC.forEach(s=>s.querySelectorAll('.net').forEach(buildNet));
+const STEPS=SRC.map(s=>Math.max(0,...[...s.querySelectorAll('[data-step]')].map(e=>+e.dataset.step||0)));
+const NOTES=SRC.map(s=>{const a=s.querySelector('aside.notes');return a?a.textContent.trim():'';});
+const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function mount(stage,i){
+  stage.textContent='';
+  const c=SRC[i].cloneNode(true);c.classList.add('slide');
+  stage.appendChild(c);
+  return c;
+}
+function placeMarks(sec){
+  sec.querySelectorAll('.mark[data-at]').forEach(m=>{
+    const p=sec.querySelector(`path[data-hop="${m.dataset.at}"]`);if(!p) return;
+    const pk=sec.querySelector(`.pkt[data-path="${m.dataset.at}"]`);
+    let pt;try{pt=p.getPointAtLength(p.getTotalLength()*(+(pk&&pk.dataset.stop)||1));}catch(e){return;}
+    m.setAttribute('transform',`translate(${pt.x} ${pt.y})`);
+  });
+}
+function placePacket(pk,frac){
+  const sec=pk.closest('section'),p=sec.querySelector(`path[data-hop="${pk.dataset.path}"]`);if(!p) return;
+  let pt;try{pt=p.getPointAtLength(p.getTotalLength()*frac);}catch(e){return;}
+  pk.setAttribute('transform',`translate(${pt.x} ${pt.y})`);
+}
+let animToken=0;
+// Show slide state at click k. If animate, packets whose step is k travel along their paths.
+function applyStep(sec,k,animate){
+  sec.querySelectorAll('[data-step],[data-until]').forEach(e=>{
+    const s=+(e.dataset.step||0),u=e.dataset.until!==undefined?+e.dataset.until:Infinity;
+    const on=k>=s&&k<=u;
+    e.classList.toggle('off',!on);e.classList.toggle('on',on);
+  });
+  placeMarks(sec);
+  const my=++animToken;
+  const pks=[...sec.querySelectorAll('.pkt')];
+  pks.forEach(pk=>{pk.classList.toggle('dead',false);placePacket(pk,+pk.dataset.stop);if(pk.dataset.dead&&k>+pk.dataset.step)pk.classList.add('dead');});
+  const groups={};pks.forEach(pk=>(groups[pk.dataset.step]=groups[pk.dataset.step]||[]).push(pk));
+  Object.values(groups).forEach(g=>g.slice(0,-1).forEach(pk=>{pk.classList.add('off');pk.classList.remove('on');}));
+  const moving=pks.filter(pk=>+pk.dataset.step===k);
+  sec.querySelectorAll('.mark').forEach(m=>{if(+m.dataset.step===k&&animate&&!reduce()) m.classList.add('off');});
+  if(!animate||reduce()||!moving.length){moving.forEach(pk=>{if(pk.dataset.dead)pk.classList.add('dead');});return;}
+  // Hops in the same click play one after another; a packet waits hidden until its turn.
+  const hops=moving.map(pk=>sec.querySelector(`path[data-hop="${pk.dataset.path}"]`));
+  moving.forEach((pk,j)=>{placePacket(pk,0);if(j>0){pk.classList.add('off');hops[j].classList.add('off');}});
+  moving[0].classList.remove('off');moving[0].classList.add('on');
+  (async()=>{
+    for(let j=0;j<moving.length;j++){
+      if(my!==animToken) return;
+      const pk=moving[j],p=hops[j];
+      if(j>0){moving[j-1].classList.add('off');pk.classList.remove('off');p.classList.remove('off');}
+      const len=p.getTotalLength(),end=len*(+pk.dataset.stop),dur=Math.max(700,end*2.6);
+      await new Promise(done=>{
+        const t0=performance.now();
+        (function f(now){
+          if(my!==animToken) return done();
+          let t=Math.min(1,(now-t0)/dur);t=t<.5?2*t*t:1-Math.pow(-2*t+2,2)/2;
+          const pt=p.getPointAtLength(end*t);pk.setAttribute('transform',`translate(${pt.x} ${pt.y})`);
+          if(t<1) requestAnimationFrame(f); else done();
+        })(t0);
+      });
+    }
+    if(my!==animToken) return;
+    moving.forEach(pk=>{if(pk.dataset.dead)pk.classList.add('dead');});
+    sec.querySelectorAll('.mark').forEach(m=>{if(+m.dataset.step===k) m.classList.remove('off');});
+  })();
+}
+function fit(frame,stage){
+  const r=frame.getBoundingClientRect(),s=Math.min(r.width/1920,r.height/1080);
+  stage.style.transform=`translate(${(r.width-1920*s)/2}px,${(r.height-1080*s)/2}px) scale(${s})`;
+}
+
+const params=new URLSearchParams(location.search);
+const NOTES_MODE=params.has('notes');
+const chan='BroadcastChannel' in window?new BroadcastChannel('ssh-intro-deck'):null;
+let cur={i:0,k:0};
+
+function readHash(){
+  const m=/^#(\d+)(?:\.(\d+))?$/.exec(location.hash);
+  if(!m) return null;
+  const i=Math.min(SRC.length-1,Math.max(0,+m[1]-1));
+  return {i,k:Math.min(STEPS[i],+(m[2]||0))};
+}
+function nextOf(s){return s.k<STEPS[s.i]?{i:s.i,k:s.k+1}:s.i<SRC.length-1?{i:s.i+1,k:0}:null;}
+function prevOf(s){return s.k>0?{i:s.i,k:s.k-1}:s.i>0?{i:s.i-1,k:STEPS[s.i-1]}:null;}
+
+/* main view */
+let mainSec=null;
+function show(s,{animate=true,broadcast=true}={}){
+  const stage=$('#stage');
+  const forwardStep=mainSec&&s.i===cur.i&&s.k===cur.k+1;
+  if(!mainSec||s.i!==cur.i){
+    mainSec=mount(stage,s.i);
+    if(animate&&!reduce()) mainSec.classList.add('enter');
+    mainSec.classList.add('still');applyStep(mainSec,s.k,false);
+    void mainSec.offsetWidth;mainSec.classList.remove('still');
+  } else applyStep(mainSec,s.k,animate&&forwardStep);
+  cur={i:s.i,k:s.k};
+  $('#b-pos').textContent=`${s.i+1} / ${SRC.length}`;
+  history.replaceState(null,'',`#${s.i+1}${s.k?'.'+s.k:''}`);
+  if(broadcast&&chan) chan.postMessage({type:'go',i:s.i,k:s.k});
+}
+
+/* speaker view */
+let svCur,svNext,svT0=Date.now(),svPaused=0,svPauseAt=0;
+function buildSpeaker(){
+  document.body.classList.add('notes-mode');
+  $('#main').remove();$('#bar').remove();
+  const wrap=document.createElement('div');wrap.className='sv';
+  wrap.innerHTML=`<div><div class="sv-lab">Current</div><div class="frame sv-cur" id="sv-cur"><div class="stage"></div></div></div>
+  <div class="sv-side"><div class="sv-lab">Next</div><div class="frame sv-next" id="sv-next"><div class="stage"></div></div>
+  <div class="sv-pos" id="sv-pos"></div>
+  <div class="sv-clock"><span id="sv-el">0:00</span><small>elapsed</small><button type="button" id="sv-pause">Pause</button><button type="button" id="sv-reset">Reset</button></div>
+  <div class="sv-clock"><span id="sv-now"></span><small>time</small></div>
+  <div class="sv-nav"><button type="button" id="sv-prev">‹ Back</button><button type="button" id="sv-fwd">Next ›</button></div></div>
+  <div class="sv-notes" id="sv-notes"></div>`;
+  document.body.prepend(wrap);
+  svCur=$('#sv-cur');svNext=$('#sv-next');
+  const ro=new ResizeObserver(()=>{fit(svCur,svCur.firstChild);fit(svNext,svNext.firstChild);});
+  ro.observe(svCur);ro.observe(svNext);
+  $('#sv-prev').onclick=()=>step(-1);$('#sv-fwd').onclick=()=>step(1);
+  $('#sv-reset').onclick=()=>{svT0=Date.now();svPaused=0;svPauseAt=svPauseAt?Date.now():0;};
+  $('#sv-pause').onclick=e=>{if(svPauseAt){svPaused+=Date.now()-svPauseAt;svPauseAt=0;e.target.textContent='Pause';}else{svPauseAt=Date.now();e.target.textContent='Resume';}};
+  setInterval(tick,500);tick();
+}
+function tick(){
+  const ms=(svPauseAt||Date.now())-svT0-svPaused,s=Math.floor(ms/1000);
+  $('#sv-el').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+  $('#sv-now').textContent=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+}
+function showSpeaker(s,{broadcast=true}={}){
+  cur={i:s.i,k:s.k};
+  const a=mount(svCur.firstChild,s.i);a.classList.add('still');applyStep(a,s.k,false);
+  const n=nextOf(s);
+  if(n){const b=mount(svNext.firstChild,n.i);b.classList.add('still');applyStep(b,n.k,false);}
+  else{svNext.firstChild.textContent='';}
+  $('#sv-pos').textContent=`Slide ${s.i+1} / ${SRC.length}`+(STEPS[s.i]?` · click ${s.k} of ${STEPS[s.i]}`:'')+(n?'':' · end');
+  $('#sv-notes').textContent=NOTES[s.i]||'(no notes)';
+  if(broadcast&&chan) chan.postMessage({type:'go',i:s.i,k:s.k});
+}
+
+const go=(s,o)=>NOTES_MODE?showSpeaker(s,o):show(s,o);
+function step(d){const s=d>0?nextOf(cur):prevOf(cur);if(s) go(s);}
+
+/* print: every slide at its final click */
+function buildPrint(){
+  const box=$('#print');box.textContent='';
+  SRC.forEach((_,i)=>{
+    const w=document.createElement('div');box.appendChild(w);
+    const s=mount(w,i);s.classList.add('still');applyStep(s,STEPS[i],false);
+    w.appendChild(s);
+  });
+}
+addEventListener('beforeprint',buildPrint);
+
+/* input */
+addEventListener('keydown',e=>{
+  if(e.target.closest&&e.target.closest('select,input,textarea')) return;
+  if(e.ctrlKey||e.metaKey||e.altKey) return;
+  const k=e.key;
+  if(!$('#help')?.hidden&&k==='Escape'){ $('#help').hidden=true;return;}
+  if(['ArrowRight','ArrowDown','PageDown',' ','Enter','n','N'].includes(k)){e.preventDefault();step(1);}
+  else if(['ArrowLeft','ArrowUp','PageUp','Backspace','p','P'].includes(k)){e.preventDefault();step(-1);}
+  else if(k==='Home'){e.preventDefault();go({i:0,k:0});}
+  else if(k==='End'){e.preventDefault();go({i:SRC.length-1,k:STEPS[SRC.length-1]});}
+  else if(!NOTES_MODE&&(k==='f'||k==='F')) toggleFull();
+  else if(!NOTES_MODE&&(k==='s'||k==='S')) openNotes();
+  else if(!NOTES_MODE&&(k==='b'||k==='B'||k==='.')) $('#blackout').hidden=!$('#blackout').hidden;
+  else if(!NOTES_MODE&&k==='?') $('#help').hidden=!$('#help').hidden;
+});
+if(chan) chan.onmessage=e=>{
+  const m=e.data;
+  if(m.type==='go'){
+    if(NOTES_MODE) showSpeaker(m,{broadcast:false});
+    else show(m,{broadcast:false});
+  } else if(m.type==='hello'&&!NOTES_MODE) chan.postMessage({type:'go',i:cur.i,k:cur.k});
+};
+
+function toggleFull(){
+  if(document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{});
+}
+function openNotes(){
+  const w=window.open(location.pathname+'?notes'+location.hash,'ssh-intro-notes','width=1280,height=820');
+  if(!w) alert('Allow pop-ups for this site to open the speaker view.');
+}
+
+if(NOTES_MODE){
+  buildSpeaker();
+  showSpeaker(readHash()||{i:0,k:0},{broadcast:false});
+  if(chan) chan.postMessage({type:'hello'});
+} else {
+  const frame=$('#main'),stage=$('#stage');
+  new ResizeObserver(()=>fit(frame,stage)).observe(frame);
+  show(readHash()||{i:0,k:0},{animate:false});
+  frame.addEventListener('click',e=>{if(e.target.closest('a,button,select')) return;step(1);});
+  let tx0=null;
+  frame.addEventListener('touchstart',e=>{tx0=e.touches[0].clientX;},{passive:true});
+  frame.addEventListener('touchend',e=>{if(tx0===null)return;const dx=e.changedTouches[0].clientX-tx0;if(Math.abs(dx)>50){step(dx<0?1:-1);}tx0=null;});
+  $('#b-prev').onclick=()=>step(-1);$('#b-next').onclick=()=>step(1);
+  $('#b-full').onclick=toggleFull;$('#b-notes').onclick=openNotes;
+  $('#b-help').onclick=()=>{$('#help').hidden=false;};
+  $('#help').onclick=()=>{$('#help').hidden=true;};
+  $('#b-labs').onchange=e=>{if(e.target.value) location.href=e.target.value;};
+  document.addEventListener('fullscreenchange',()=>{$('#b-full').textContent=document.fullscreenElement?'Exit full screen':'Full screen';});
+  // Hide the control bar when the mouse is still.
+  let idle;const bar=$('#bar');
+  const wake=()=>{bar.classList.remove('hide');clearTimeout(idle);idle=setTimeout(()=>bar.classList.add('hide'),2500);};
+  addEventListener('mousemove',wake);wake();
+  addEventListener('hashchange',()=>{const s=readHash();if(s&&(s.i!==cur.i||s.k!==cur.k)) show(s,{animate:false});});
+}
+})();
+</script>
+</body>
+</html>
