@@ -143,10 +143,8 @@ td.yes{color:var(--good)} td.no{color:var(--bad)}
 .segbar .route{font:500 28px var(--f-mono);color:var(--ink)}
 .segbar .b .route{color:#fff}
 
-/* channels diagram */
 .stack{display:grid}
 .stack>*{grid-area:1/1}
-.chan svg{width:100%;height:auto;display:block}
 
 /* recap questions */
 .qs{display:flex;flex-direction:column;gap:34px;margin-top:10px}
@@ -305,7 +303,7 @@ Press S for this speaker view, F for full screen.</aside>
   <div class="agenda">
     <div><span>01</span>The problem tunnels solve</div>
     <div><span>05</span>Who can connect to a tunnel</div>
-    <div><span>02</span>Ports, bind addresses, SSH channels</div>
+    <div><span>02</span>Ports and bind addresses</div>
     <div><span>06</span>Server policy and error messages</div>
     <div><span>03</span>Local forwarding: <code class="L-c">-L</code></div>
     <div><span>07</span>Three questions for any tunnel</div>
@@ -355,7 +353,7 @@ So the question for the rest of the session: how do we get other traffic through
 <section class="dark divider S">
   <p class="kicker">02</p>
   <h2>Foundations</h2>
-  <p class="lede">Three ideas the rest of the session depends on.</p>
+  <p class="lede">Two ideas the rest of the session depends on.</p>
   <aside class="notes">Short refresher. Don't skip bind addresses: they come up in most of the challenges.</aside>
 </section>
 
@@ -395,53 +393,6 @@ A specific address: only that interface. The bastion has two. Binding to 10.0.0.
 Point out the drawing convention: it's the same in the simulator.</aside>
 </section>
 
-<!-- 8 -->
-<section>
-  <div class="head"><p class="kicker">02 · Foundations</p><h2>One SSH connection carries many channels</h2></div>
-  <div class="chan">
-    <svg viewBox="0 0 1664 470" role="img" aria-label="An SSH connection from op-station to bastion port 22 carrying a shell channel and forwarded channels">
-      <rect x="0" y="120" width="300" height="230" rx="14" fill="#fff" stroke="#3c4a5a" stroke-width="2.5"/>
-      <text x="150" y="225" text-anchor="middle" font-family="IBM Plex Sans Condensed" font-weight="700" font-size="40" fill="#16202b">op-station</text>
-      <text x="150" y="268" text-anchor="middle" font-family="IBM Plex Mono" font-size="22" fill="#5d6b7b">ssh client</text>
-      <rect x="1364" y="120" width="300" height="230" rx="14" fill="#fff" stroke="#3c4a5a" stroke-width="2.5"/>
-      <text x="1514" y="225" text-anchor="middle" font-family="IBM Plex Sans Condensed" font-weight="700" font-size="40" fill="#16202b">bastion</text>
-      <text x="1514" y="268" text-anchor="middle" font-family="IBM Plex Mono" font-size="22" fill="#5d6b7b">sshd :22</text>
-      <g>
-        <rect x="300" y="125" width="1064" height="220" fill="#d3efeb"/>
-        <line x1="300" y1="125" x2="1364" y2="125" stroke="#0f8577" stroke-width="4"/>
-        <line x1="300" y1="345" x2="1364" y2="345" stroke="#0f8577" stroke-width="4"/>
-        <text x="832" y="100" text-anchor="middle" font-family="IBM Plex Sans Condensed" font-weight="700" font-size="30" letter-spacing="2" fill="#0f8577">ONE TCP CONNECTION TO PORT 22 · ENCRYPTED</text>
-      </g>
-      <g data-step="1">
-        <rect x="340" y="150" width="984" height="44" rx="22" fill="#fff" stroke="#3c4a5a" stroke-width="2"/>
-        <text x="370" y="180" font-family="IBM Plex Mono" font-size="22" fill="#16202b">channel 0 · session · your shell</text>
-      </g>
-      <g data-step="2">
-        <rect x="340" y="213" width="984" height="44" rx="22" fill="#dde6fa" stroke="#2d5bc9" stroke-width="2"/>
-        <text x="370" y="243" font-family="IBM Plex Mono" font-size="22" fill="#2d5bc9">channel 2 · direct-tcpip · a -L connection → 10.0.0.20:80</text>
-      </g>
-      <g data-step="3">
-        <rect x="340" y="276" width="984" height="44" rx="22" fill="#f5dcec" stroke="#a63a7f" stroke-width="2"/>
-        <text x="370" y="306" font-family="IBM Plex Mono" font-size="22" fill="#a63a7f">channel 3 · forwarded-tcpip · a -R connection ← back to the op-station</text>
-      </g>
-      <text x="832" y="420" text-anchor="middle" font-family="IBM Plex Mono" font-size="24" fill="#5d6b7b">opened by the op-station → bastion:22</text>
-    </svg>
-  </div>
-  <div class="caps">
-    <p data-until="0">When you run <code>ssh</code>, the client opens <b>one</b> TCP connection to port 22 and encrypts everything on it.</p>
-    <p data-step="1" data-until="1">Your interactive shell is one <b>channel</b> inside that connection.</p>
-    <p data-step="2" data-until="2">Each connection to a <code class="L-c">-L</code> listener becomes another channel, opened by the client.</p>
-    <p data-step="3">Each connection to a <code class="R-c">-R</code> listener becomes a channel opened by the server, back toward the client.</p>
-  </div>
-  <aside class="notes">This is the mental model that makes tunnels less magical.
-
-SSH multiplexes: many independent streams, called channels, inside one encrypted TCP connection.
-- Your shell is a channel.
-- Each -L connection is a "direct-tcpip" channel. The client asks the server to open it.
-- Each -R connection is a "forwarded-tcpip" channel. The server opens it back toward the client.
-
-You'll see these channel numbers in the simulator's step-through and in real error messages, e.g. "channel 2: open failed".</aside>
-</section>
 
 <!-- 9 -->
 <section class="dark divider L">
@@ -479,7 +430,7 @@ You'll see these channel numbers in the simulator's step-through and in real err
   <div class="caps">
     <p data-until="0">ssh is running. It holds the SSH connection open and listens on <code>127.0.0.1:8080</code> on the op-station.</p>
     <p data-step="1" data-until="1"><span class="n in">1</span><span>The browser on the op-station connects to <code>127.0.0.1:8080</code>. Plaintext, but it never leaves the host.</span></p>
-    <p data-step="2" data-until="2"><span class="n ev">2</span><span>The <b>ssh client</b> accepts it and asks the bastion to open a channel to <code>10.0.0.20:80</code>.</span></p>
+    <p data-step="2" data-until="2"><span class="n ev">2</span><span>The <b>ssh client</b> accepts it and sends it into the SSH connection, marked for <code>10.0.0.20:80</code>.</span></p>
     <p data-step="3" data-until="3"><span class="n t">3</span><span>The data crosses to the bastion <b>encrypted</b>, inside the existing SSH connection.</span></p>
     <p data-step="4" data-until="4"><span class="n ev">4</span><span><b>sshd</b> on the bastion decrypts it and reads the destination: <code>10.0.0.20:80</code>.</span></p>
     <p data-step="5"><span class="n out">5</span><span>The bastion opens a <b>new</b> plaintext TCP connection to the wiki. Replies travel back the same way.</span></p>
@@ -487,7 +438,7 @@ You'll see these channel numbers in the simulator's step-through and in real err
   <aside class="notes">The key slide. Go slowly, one click per hop. Colours match the simulator: amber to the tunnel opening, teal inside SSH, purple from the tunnel exit to the destination.
 
 1. The browser connects to the local listener. It doesn't know a tunnel exists.
-2. ssh accepts and asks for a direct-tcpip channel.
+2. The ssh client accepts the connection and passes it into the SSH connection, along with where it should go.
 3. Data travels encrypted through the existing connection.
 4. sshd decrypts and reads where to go.
 5. The bastion makes a brand-new TCP connection. To the wiki, the request comes from the bastion, not from you.
@@ -526,11 +477,11 @@ Same rule for host names: "intranet" is looked up by the bastion's DNS, not your
   <div class="caps">
     <p data-until="0">Goal: reach the op-station's own dev app on port 3000 through the tunnel.</p>
     <p data-step="1" data-until="1">The packet reaches the bastion fine…</p>
-    <p data-step="2"><span class="n bad" aria-label="fails"><svg viewBox="-12 -12 24 24" width="30" height="30" aria-hidden="true"><path d="M-6 -6 L6 6 M6 -6 L-6 6" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/></svg></span><span>…but the <b>bastion</b> can't reach <code>192.168.1.20</code>. It isn't on the home LAN. <span class="err">channel 2: open failed: connect failed</span></span></p>
+    <p data-step="2"><span class="n bad" aria-label="fails"><svg viewBox="-12 -12 24 24" width="30" height="30" aria-hidden="true"><path d="M-6 -6 L6 6 M6 -6 L-6 6" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/></svg></span><span>…but the <b>bastion</b> can't reach <code>192.168.1.20</code>. It isn't on the home LAN.</span></p>
   </div>
   <aside class="notes">The destination is reached from the bastion, so it has to be something the bastion can reach. The op-station's LAN address isn't.
 
-Note the error appears in the ssh client's output only when something actually uses the tunnel, not when you run ssh. The ssh command itself "succeeds". That confuses students: the tunnel is up, but every connection through it fails.
+Note the failure only shows up when something actually uses the tunnel, not when you run ssh. The ssh command itself "succeeds". That confuses students: the tunnel is up, but every connection through it fails.
 
 (And this isn't what -L is for anyway. Sending traffic from the bastion side to the op-station is the job of -R, next.)</aside>
 </section>
@@ -587,7 +538,7 @@ Typical uses: a webhook or callback that must reach your dev machine; letting a 
   <div class="caps">
     <p data-until="0">This time the listener is on the bastion: <code>127.0.0.1:8000</code>.</p>
     <p data-step="1" data-until="1"><span class="n in">1</span><span>A job on the bastion calls <code>http://127.0.0.1:8000</code>.</span></p>
-    <p data-step="2" data-until="2"><span class="n ev">2</span><span><b>sshd</b> on the bastion accepts it and opens a channel <b>back</b> to the op-station.</span></p>
+    <p data-step="2" data-until="2"><span class="n ev">2</span><span><b>sshd</b> on the bastion accepts it and sends it <b>back</b> to the op-station through the SSH connection.</span></p>
     <p data-step="3" data-until="3"><span class="n t">3</span><span>The data crosses bastion → op-station, the <b>opposite</b> way to how the SSH connection was opened.</span></p>
     <p data-step="4" data-until="4"><span class="n ev">4</span><span>The <b>ssh client</b> decrypts it. To the op-station, <code>127.0.0.1</code> means itself.</span></p>
     <p data-step="5"><span class="n out">5</span><span>The op-station connects to its own dev app on port 3000, and the reply goes back the same way.</span></p>
@@ -604,7 +555,6 @@ This is challenge 4 in the lab, "Webhook callback".</aside>
     <tr><th></th><th><span class="L-c">-L</span> local</th><th><span class="R-c">-R</span> remote</th></tr>
     <tr><td><b>Listener opens on</b></td><td>the SSH client (op-station)</td><td>the SSH server (bastion)</td></tr>
     <tr><td><b>Destination resolved by</b></td><td>the SSH server</td><td>the SSH client</td></tr>
-    <tr><td><b>Channel opened by</b></td><td>the client (direct-tcpip)</td><td>the server (forwarded-tcpip)</td></tr>
     <tr><td><b>Use it to</b></td><td>reach a service behind the server</td><td>expose your service at the server</td></tr>
     <tr><td><b>Example</b></td><td><code>-L 8080:10.0.0.20:80</code></td><td><code>-R 8000:127.0.0.1:3000</code></td></tr>
   </table>
@@ -693,14 +643,14 @@ The last point sets up the Non-SSH Redirection Lab: this setting only controls s
     <tr data-step="1"><td class="err">bind [127.0.0.1]:80: Permission denied</td><td>A port below 1024 on your machine. Use <code>sudo</code> or a higher port.</td></tr>
     <tr data-step="2"><td class="err">bind [127.0.0.1]:3000: Address already in use</td><td>Something already listens there. Pick another port.</td></tr>
     <tr data-step="3"><td class="err">Warning: remote port forwarding failed for listen port 8000</td><td>sshd refused your <code>-R</code>: policy, port in use, or a privileged port.</td></tr>
-    <tr data-step="4"><td class="err">channel 2: open failed: administratively prohibited</td><td>sshd's <code>AllowTcpForwarding</code> blocks this <code>-L</code>.</td></tr>
-    <tr data-step="5"><td class="err">channel 2: open failed: connect failed: …</td><td>The far end can't reach the destination: refused, timed out, or unknown name.</td></tr>
+    <tr data-step="4"><td class="err">… open failed: administratively prohibited</td><td>sshd's <code>AllowTcpForwarding</code> blocks this <code>-L</code>.</td></tr>
+    <tr data-step="5"><td class="err">… open failed: connect failed: …</td><td>The far end can't reach the destination: refused, timed out, or unknown name.</td></tr>
   </table>
   <aside class="notes">Split these in two groups.
 - The first three appear right when you run ssh: the listener couldn't be created.
 - The last two appear later, only when something connects through the tunnel: the listener exists but the far side couldn't open the onward connection.
 
-Students often think "ssh connected, so my tunnel works". The channel errors say otherwise.</aside>
+Students often think "ssh connected, so my tunnel works". Those later errors say otherwise.</aside>
 </section>
 
 <!-- 25 -->
