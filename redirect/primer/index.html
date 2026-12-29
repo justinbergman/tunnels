@@ -1,0 +1,946 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Self-paced primer on port redirection without SSH (socat, ncat, nc with a named pipe, Windows netsh portproxy), to read before the Non-SSH Redirection Lab.">
+<title>Port redirection without SSH: a primer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&display=swap">
+<style>
+/* A 1920x1080 slide canvas scaled to the window. Slides live in #slides and are cloned into a stage to be shown.
+   An element with data-step="n" appears at click n; data-until="n" hides it after click n. */
+:root{
+  --bg:#eef2f5; --surface:#ffffff; --zone:#e4eaf0; --line:#cfd8e1; --line-strong:#a9b6c4;
+  --ink:#16202b; --ink-soft:#3c4a5a; --muted:#5d6b7b;
+  --tunnel:#0f8577; --tunnel-soft:#d3efeb;
+  --plain:#b8740a; --plain-soft:#f6e6c8; --egress:#6b45d6; --egress-soft:#e7defb;
+  --L:#2d5bc9; --L-soft:#dde6fa;
+  --R:#a63a7f; --R-soft:#f5dcec;
+  --bad:#c0352d; --bad-soft:#f8dcda; --good:#1d7f47; --good-soft:#d6f0e0;
+  --socat:#0f8577; --socat-soft:#d3efeb; --ncat:#2d5bc9; --ncat-soft:#dde6fa;
+  --netsh:#a63a7f; --netsh-soft:#f5dcec; --ncpipe:#6b45d6; --ncpipe-soft:#e7e0fb;
+  --dark:#0e151d; --dark-2:#16212c; --dark-ink:#e2e9f0; --dark-muted:#8a98a8; --dark-line:#253241; --prompt:#5fd1b9;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#05080b;overflow:hidden}
+body{font-family:var(--f-display);color:var(--ink)}
+#slides{display:none}
+
+/* ---------- stage ---------- */
+.frame{position:relative;overflow:hidden}
+.stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0}
+#main{position:fixed;inset:0}
+.slide{position:absolute;inset:0;width:1920px;height:1080px;padding:112px 128px 128px;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;gap:40px;overflow:hidden;font-size:36px;line-height:1.35}
+.slide.enter{animation:slidein .28s ease-out}
+@keyframes slidein{from{opacity:0}to{opacity:1}}
+.slide aside.notes{display:none}
+
+/* steps */
+.slide [data-step],.slide [data-until]{transition:opacity .35s ease,transform .35s ease}
+.slide .off{opacity:0!important;pointer-events:none}
+.slide :not(svg *).off{transform:translateY(14px)}
+.slide.still [data-step],.slide.still [data-until]{transition:none}
+.slide svg [data-step],.slide svg [data-until]{transition:opacity .3s ease}
+.slide svg .pkt{transition:none}
+
+/* ---------- type ---------- */
+.kicker{font:600 26px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0}
+h1{margin:0;font-size:132px;line-height:1;font-weight:700;letter-spacing:-.015em}
+h2{margin:0;font-size:72px;line-height:1.05;font-weight:700;letter-spacing:-.01em}
+h3{margin:0;font-size:42px;line-height:1.15;font-weight:700}
+p{margin:0}
+.lede{font-size:44px;line-height:1.3;color:var(--ink-soft);max-width:30ch}
+.muted{color:var(--muted)}
+code,.mono{font-family:var(--f-mono);font-weight:500}
+.head{display:flex;flex-direction:column;gap:14px}
+.spacer{flex:1}
+.L-c{color:var(--L)} .R-c{color:var(--R)} .t-c{color:var(--tunnel)} .p-c{color:var(--plain)} .e-c{color:var(--egress)} .bad-c{color:var(--bad)} .good-c{color:var(--good)}
+
+/* dark slides */
+.slide.dark{background:var(--dark);color:var(--dark-ink)}
+.slide.dark .kicker,.slide.dark .muted{color:var(--dark-muted)}
+.slide.dark .lede{color:#b5c2cf}
+.title-slide{justify-content:center;gap:36px}
+.title-slide h1{font-size:168px}
+.title-slide .cmdline{font:500 40px var(--f-mono);color:var(--prompt);margin-top:24px}
+.title-slide .cmdline b{color:var(--dark-muted);font-weight:500}
+.divider{justify-content:center;gap:28px}
+.divider .big{font:600 220px/1 var(--f-mono);letter-spacing:-.02em}
+.divider h2{font-size:96px}
+.divider.L .big{color:#79a0f5} .divider.R .big{color:#e27cbc} .divider.S .big{color:var(--prompt)}
+
+/* lists of numbered blocks */
+.agenda{display:grid;grid-template-columns:1fr 1fr;gap:28px 80px;margin-top:20px}
+.agenda div{display:flex;gap:28px;align-items:baseline;font-size:44px;font-weight:600;border-top:2px solid var(--line);padding-top:20px}
+.agenda span{font:600 30px var(--f-mono);color:var(--muted);width:48px;flex:none}
+
+/* cards */
+.cards{display:grid;gap:32px}
+.cards.c3{grid-template-columns:repeat(3,1fr)}
+.cards.c2{grid-template-columns:repeat(2,1fr)}
+.cards.c4{grid-template-columns:repeat(4,1fr)}
+.card{background:var(--surface);border:2px solid var(--line);border-radius:16px;padding:36px 40px;display:flex;flex-direction:column;gap:18px}
+.card p{font-size:32px;color:var(--ink-soft)}
+.card .addr{font:600 52px var(--f-mono)}
+.card.L{border-top:10px solid var(--L)} .card.R{border-top:10px solid var(--R)} .card.T{border-top:10px solid var(--tunnel)} .card.B{border-top:10px solid var(--bad)}
+.card .who{font:500 28px var(--f-mono);color:var(--ink)}
+.card .tag{align-self:flex-start;font:600 24px var(--f-mono);padding:4px 14px;border-radius:6px}
+.tag.yes{background:var(--good-soft);color:var(--good)} .tag.no{background:var(--bad-soft);color:var(--bad)}
+
+/* command anatomy */
+.anatomy{display:flex;flex-wrap:nowrap;align-items:flex-start;font:500 60px var(--f-mono);margin-top:30px;padding-bottom:330px}
+.anatomy .seg{position:relative}
+.anatomy .seg>code{display:block;padding:6px 0;border-bottom:6px solid transparent;white-space:pre}
+.anatomy .lab{position:absolute;left:0;top:calc(100% + 28px + var(--r,0)*110px);white-space:nowrap;font:500 30px/1.25 var(--f-display);color:var(--ink-soft);border-left:5px solid var(--line-strong);padding:2px 0 2px 20px}
+.anatomy .lab::before{content:"";position:absolute;left:-5px;bottom:100%;height:calc(28px + var(--r,0)*110px);border-left:5px solid var(--line-strong)}
+.anatomy .lab b{display:block;font:600 30px var(--f-mono);margin-bottom:4px}
+.anatomy .k-listen .lab,.anatomy .k-listen .lab::before{border-color:currentColor}
+.anatomy .k-dest .lab,.anatomy .k-dest .lab::before{border-color:var(--egress)}
+.anatomy .k-host .lab,.anatomy .k-host .lab::before{border-color:var(--ink-soft)}
+.seg.k-host>code{border-color:var(--ink-soft)} .seg.k-host .lab b{color:var(--ink)}
+.seg.k-flag>code{border-color:var(--line-strong)}
+.seg.k-listen>code{border-color:currentColor}
+.seg.k-dest>code{border-color:var(--egress);color:var(--egress)} .seg.k-dest .lab b{color:var(--egress)}
+.anatomy.L .k-listen{color:var(--L)} .anatomy.R .k-listen{color:var(--R)}
+.anatomy .colon{color:var(--muted)}
+.rule{font-size:40px;line-height:1.3;background:var(--surface);border-left:10px solid var(--ink);border-radius:0 12px 12px 0;padding:28px 36px;max-width:1500px}
+.rule.L{border-left-color:var(--L)} .rule.R{border-left-color:var(--R)} .rule.T{border-left-color:var(--tunnel)} .rule.B{border-left-color:var(--bad)}
+
+/* command banner on diagram slides */
+.cmd{font:500 38px var(--f-mono);background:var(--dark);color:var(--dark-ink);border-radius:12px;padding:16px 28px;align-self:flex-start;white-space:pre}
+.cmd .pr{color:var(--prompt)}
+.cmd .L-c{color:#79a0f5} .cmd .R-c{color:#e27cbc}
+.toprow{display:flex;align-items:flex-end;justify-content:space-between;gap:40px}
+
+/* captions under diagrams: stacked, one visible at a time */
+.caps{display:grid;min-height:150px}
+.caps>*{grid-area:1/1;display:block;font-size:38px;line-height:1.3}
+.caps>*:has(> .n){display:flex;gap:28px;align-items:flex-start}
+.caps .n{flex:none;width:64px;height:64px;border-radius:50%;display:grid;place-items:center;font:600 30px var(--f-mono);color:#fff;background:var(--ink-soft);margin-top:-6px}
+.caps .n.in{background:var(--plain)} .caps .n.t{background:var(--tunnel)} .caps .n.out{background:var(--egress)} .caps .n.ev{background:var(--ink-soft)} .caps .n.ok{background:var(--good)} .caps .n.bad{background:var(--bad)}
+.caps code{font-size:.9em}
+
+/* tables */
+table.t{border-collapse:separate;border-spacing:0;width:100%;font-size:32px;background:var(--surface);border:2px solid var(--line);border-radius:16px;overflow:hidden}
+table.t th,table.t td{text-align:left;padding:20px 28px;border-bottom:2px solid var(--line);vertical-align:top}
+table.t tr:last-child td{border-bottom:0}
+table.t th{font:600 24px var(--f-mono);letter-spacing:.08em;text-transform:uppercase;color:var(--muted);background:var(--zone)}
+table.t td code{font-size:29px}
+.yes,.no{font-weight:700}
+td.yes{color:var(--good)} td.no{color:var(--bad)}
+.err{font:500 28px var(--f-mono);color:var(--bad)}
+
+/* encrypted-segments bar */
+.segbar{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:0;margin-top:10px}
+.segbar>div{padding:30px 32px;display:flex;flex-direction:column;gap:12px;font-size:32px;color:var(--ink-soft)}
+.segbar h3{font-size:40px}
+.segbar .a{background:var(--plain-soft);border-radius:16px 0 0 16px}
+.segbar .b{background:var(--tunnel);color:#fff}
+.segbar .b h3{color:#fff}
+.segbar .c{background:var(--egress-soft);border-radius:0 16px 16px 0}
+.segbar .route{font:500 28px var(--f-mono);color:var(--ink)}
+.segbar .b .route{color:#fff}
+
+.stack{display:grid}
+.stack>*{grid-area:1/1}
+
+/* recap questions */
+.qs{display:flex;flex-direction:column;gap:34px;margin-top:10px}
+.qs>div{display:flex;gap:36px;align-items:baseline}
+.qs .q{font:600 40px var(--f-mono);color:var(--prompt);flex:none;width:60px}
+.qs h3{font-size:62px}
+.qs p{font-size:34px;color:#b5c2cf;margin-top:8px}
+
+/* labs */
+.labs .card{gap:14px}
+.labs .card h3{font-size:38px}
+.labs .card .url{font:500 22px var(--f-mono);color:var(--L);word-break:break-all}
+.labs .card .lvl{font:600 22px var(--f-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+
+/* ---------- network diagram (built from data-net): the Non-SSH Redirection Lab's network ---------- */
+.net svg{display:block;width:1664px;height:auto;overflow:visible}
+.net .zone-l{font:600 20px var(--f-display);letter-spacing:.14em;fill:var(--muted)}
+.net .zone-s{font:18px var(--f-mono);fill:var(--muted)}
+.net .link{stroke:var(--line-strong);stroke-width:3;fill:none}
+.net .jn{fill:var(--line-strong)}
+.net .box{fill:var(--surface);stroke:var(--ink-soft);stroke-width:2.5}
+.net .box.hl{stroke:var(--ink);stroke-width:5}
+.net .nm{font:700 34px var(--f-display);fill:var(--ink)}
+.net .ip{font:500 19px var(--f-mono);fill:var(--ink)}
+.net .sv{font:16px var(--f-mono);fill:var(--muted)}
+.net .lst{fill:var(--surface);stroke-width:5}
+.net .lst.socat{stroke:var(--socat)} .net .lst.ncat{stroke:var(--ncat)} .net .lst.netsh{stroke:var(--netsh)} .net .lst.ncpipe{stroke:var(--ncpipe)}
+.net .bdg rect{stroke-width:2.5}
+.net .bdg text{font:600 21px var(--f-mono)}
+.net .bdg.socat rect{fill:var(--socat-soft);stroke:var(--socat)} .net .bdg.socat text{fill:var(--socat)}
+.net .bdg.ncat rect{fill:var(--ncat-soft);stroke:var(--ncat)} .net .bdg.ncat text{fill:var(--ncat)}
+.net .bdg.netsh rect{fill:var(--netsh-soft);stroke:var(--netsh)} .net .bdg.netsh text{fill:var(--netsh)}
+.net .bdg.ncpipe rect{fill:var(--ncpipe-soft);stroke:var(--ncpipe)} .net .bdg.ncpipe text{fill:var(--ncpipe)}
+.net .bdg.fail rect{fill:var(--bad-soft);stroke:var(--bad)} .net .bdg.fail text{fill:var(--bad)}
+.net .hop{fill:none;stroke-width:6;stroke-linecap:round;stroke-linejoin:round;stroke:var(--plain);stroke-dasharray:14 12}
+.net .hop.fail{stroke:var(--bad);opacity:.8}
+.net .pkt circle{stroke:var(--surface);stroke-width:4;fill:var(--plain)}
+.net .pkt .ring{fill:none;stroke:none}
+.net .pkt.dead circle{fill:var(--bad)}
+.net .pulse{fill:none;stroke:var(--ink);stroke-width:4;animation:pulse 1.4s ease-out infinite}
+.slide.still .net .pulse{animation:none;opacity:.5}
+@keyframes pulse{from{r:16px;opacity:.9}to{r:46px;opacity:0}}
+.net .mark circle{stroke-width:4}
+.net .mark.ok circle{fill:var(--good-soft);stroke:var(--good)}
+.net .mark.bad circle{fill:var(--bad-soft);stroke:var(--bad)}
+.net .mark .mk{fill:none;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round}
+.net .mark.ok .mk{stroke:var(--good)} .net .mark.bad .mk{stroke:var(--bad)}
+.legend{display:flex;flex-wrap:wrap;gap:10px 40px;font:24px var(--f-mono);color:var(--muted)}
+.legend span{display:inline-flex;align-items:center;gap:12px}
+.sw{width:40px;height:0;border-top:5px dashed var(--plain)}
+.sw.t{border-top:10px solid var(--tunnel)} .sw.e{border-top-color:var(--egress)}
+.sw.c{width:24px;height:24px;border:5px solid var(--L);border-radius:50%}
+
+/* tool colours, as in the Non-SSH Redirection Lab */
+.socat-c{color:var(--socat)} .ncat-c{color:var(--ncat)} .netsh-c{color:var(--netsh)} .ncpipe-c{color:var(--ncpipe)}
+.cmd .socat-c{color:#33bba9} .cmd .ncat-c{color:#79a0f5} .cmd .netsh-c{color:#e27cbc} .cmd .ncpipe-c{color:#a68bfb}
+.cmd .host{color:#8a98a8}
+.card.socat{border-top:10px solid var(--socat)} .card.ncat{border-top:10px solid var(--ncat)} .card.netsh{border-top:10px solid var(--netsh)} .card.ncpipe{border-top:10px solid var(--ncpipe)} .card.P{border-top:10px solid var(--plain)}
+.anatomy.socat .k-listen{color:var(--socat)} .anatomy.ncat .k-listen{color:var(--ncat)}
+.anatomy .k-opt>code{border-color:var(--line-strong);color:var(--ink-soft)}
+.anatomy .k-opt .lab,.anatomy .k-opt .lab::before{border-color:var(--line-strong)}
+.rule.socat{border-left-color:var(--socat)} .rule.ncat{border-left-color:var(--ncat)} .rule.netsh{border-left-color:var(--netsh)} .rule.ncpipe{border-left-color:var(--ncpipe)} .rule.P{border-left-color:var(--plain)}
+.tagl{display:inline-block;font:600 22px var(--f-mono);padding:2px 12px;border-radius:6px;vertical-align:middle}
+.tagl.socat{color:var(--socat);background:var(--socat-soft)} .tagl.ncat{color:var(--ncat);background:var(--ncat-soft)} .tagl.netsh{color:var(--netsh);background:var(--netsh-soft)} .tagl.ncpipe{color:var(--ncpipe);background:var(--ncpipe-soft)} .tagl.chain{color:var(--plain);background:var(--plain-soft)}
+.codebox{font:500 30px/1.45 var(--f-mono);background:var(--dark);color:var(--dark-ink);border-radius:12px;padding:20px 28px;white-space:pre-wrap}
+.codebox .pr{color:var(--prompt)}
+table.t td.cmdc code{font-size:25px;line-height:1.35;word-break:break-word}
+/* hand-drawn diagrams on a slide */
+.dg svg{display:block;width:100%;height:auto;overflow:visible}
+.dg .bx{fill:var(--surface);stroke:var(--ink-soft);stroke-width:2.5}
+.dg .frame{fill:var(--zone);stroke:var(--line-strong);stroke-width:2}
+.dg .proc{fill:var(--surface);stroke-width:3}
+.dg .proc.socat{stroke:var(--socat)} .dg .proc.ncpipe{stroke:var(--ncpipe)}
+.dg .t1{font:700 34px var(--f-display);fill:var(--ink)}
+.dg .t2{font:500 22px var(--f-mono);fill:var(--ink-soft)}
+.dg .t3{font:600 22px var(--f-display);letter-spacing:.06em;fill:var(--muted)}
+.dg .tp{font:600 24px var(--f-mono);fill:var(--ncpipe)}
+.dg .ts{font:600 24px var(--f-mono);fill:var(--socat)}
+.dg .tb{font:600 24px var(--f-display);fill:var(--bad)}
+.dg .arr{fill:none;stroke:var(--plain);stroke-width:6;stroke-dasharray:14 10;stroke-linecap:round}
+.dg .arr.pipe{stroke:var(--ncpipe);stroke-dasharray:none}
+.dg .arr.bad{stroke:var(--bad)}
+.dg .conn{fill:var(--plain-soft);stroke:var(--plain);stroke-width:2.5}
+.dg .lst{fill:var(--surface);stroke:var(--socat);stroke-width:5}
+.dg .mkr-p{fill:var(--plain)} .dg .mkr-n{fill:var(--ncpipe)} .dg .mkr-b{fill:var(--bad)}
+/* self-paced primer */
+.prog{position:fixed;left:0;right:0;bottom:0;height:5px;background:rgba(255,255,255,.08);z-index:5}
+.prog i{display:block;height:100%;width:0;background:#5fd1b9;transition:width .3s}
+body:not([data-mode="self"]) .prog{display:none}
+.hint{font:500 30px var(--f-mono);color:var(--prompt)}
+.list2{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,auto);grid-auto-flow:column;gap:18px 60px;margin:0;padding:0;list-style:none;counter-reset:n}
+.list2 li{counter-increment:n;display:flex;gap:20px;align-items:baseline;font-size:34px;border-top:2px solid var(--line);padding-top:16px}
+.list2 li::before{content:counter(n);font:600 28px var(--f-mono);color:var(--muted);width:36px;flex:none}
+.slide.dark .list2 li{border-color:var(--dark-line)}
+table.t.compact th,table.t.compact td{padding:14px 24px}
+.toprow .cmd{font-size:30px}
+
+/* ---------- controls ---------- */
+.bar{position:fixed;right:18px;bottom:18px;display:flex;gap:8px;align-items:center;background:rgba(14,21,29,.88);border:1px solid #253241;border-radius:10px;padding:6px 8px;color:#d3dee9;font:500 14px var(--f-mono);transition:opacity .4s;z-index:5}
+.bar.hide{opacity:0;pointer-events:none}
+.bar button,.bar a,.bar select{font:600 14px var(--f-display);letter-spacing:.02em;color:#d3dee9;background:transparent;border:1px solid #33465a;border-radius:6px;padding:6px 10px;cursor:pointer;text-decoration:none}
+.bar select{background:#0e151d}
+.bar button:focus-visible,.bar a:focus-visible,.bar select:focus-visible{outline:2px solid #5fd1b9;outline-offset:2px}
+.bar .pos{min-width:84px;text-align:center}
+.help{position:fixed;inset:0;display:grid;place-items:center;background:rgba(5,8,11,.7);z-index:6}
+.help[hidden]{display:none}
+.help div{background:#0e151d;color:#d3dee9;border:1px solid #253241;border-radius:12px;padding:24px 30px;font:15px/1.7 var(--f-mono);max-width:560px}
+.help b{color:#5fd1b9;font-weight:500;display:inline-block;min-width:170px}
+.blackout{position:fixed;inset:0;background:#000;z-index:4}
+.blackout[hidden]{display:none}
+
+/* ---------- speaker view ---------- */
+body.notes-mode{overflow:auto;background:#0b1117;color:#d3dee9}
+.sv{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);gap:16px;padding:16px;height:100vh}
+.sv-cur,.sv-next{background:#000;border-radius:8px;aspect-ratio:16/9;width:100%}
+.sv-side{display:flex;flex-direction:column;gap:12px;min-height:0}
+.sv-lab{font:600 12px var(--f-mono);letter-spacing:.12em;text-transform:uppercase;color:#7d8b9b}
+.sv-clock{display:flex;gap:16px;align-items:baseline;font:500 34px var(--f-mono);color:#e2e9f0}
+.sv-clock small{font-size:16px;color:#7d8b9b}
+.sv-clock button{font:600 13px var(--f-display);color:#d3dee9;background:transparent;border:1px solid #33465a;border-radius:6px;padding:4px 10px;cursor:pointer}
+.sv-notes{grid-column:1/-1;overflow:auto;font:22px/1.5 var(--f-display);background:#0e151d;border:1px solid #253241;border-radius:8px;padding:18px 22px;white-space:pre-wrap}
+.sv-pos{font:500 18px var(--f-mono);color:#5fd1b9}
+.sv-nav{display:flex;gap:8px}
+.sv-nav button{font:600 15px var(--f-display);color:#d3dee9;background:#16212c;border:1px solid #33465a;border-radius:6px;padding:8px 14px;cursor:pointer}
+
+/* ---------- print: one page per slide, final state ---------- */
+@page{size:1920px 1080px;margin:0}
+#print{display:none}
+@media print{
+  html,body{background:#fff;overflow:visible;height:auto}
+  #main,.bar,.help,.blackout{display:none!important}
+  #print{display:block}
+  #print .slide{position:relative;break-after:page;page-break-after:always;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+@media (prefers-reduced-motion: reduce){.slide.enter{animation:none}.net .pulse{animation:none;opacity:.5}}
+</style>
+</head>
+<body data-mode="self">
+<div class="prog" aria-hidden="true"><i id="prog"></i></div>
+
+<div id="main" class="frame" aria-live="polite"><div class="stage" id="stage"></div></div>
+<div class="blackout" id="blackout" hidden></div>
+<div class="bar" id="bar">
+  <button type="button" id="b-prev" aria-label="Previous">‹</button>
+  <span class="pos" id="b-pos"></span>
+  <button type="button" id="b-next" aria-label="Next">›</button>
+  <button type="button" id="b-full">Full screen</button>
+  <select id="b-labs" aria-label="Go to a lab">
+    <option value="">Labs…</option>
+    <option value="https://justinbergman.github.io/tunnels/">Basic SSH Tunnel Lab</option>
+    <option value="https://justinbergman.github.io/tunnels/advanced/">Advanced SSH Tunnel Lab</option>
+    <option value="https://justinbergman.github.io/tunnels/redirect/">Non-SSH Redirection Lab</option>
+    <option value="https://justinbergman.github.io/tunnels/final/">Tunnel/Redirection Sandbox</option>
+  </select>
+  <button type="button" id="b-help" aria-label="Keyboard shortcuts">?</button>
+</div>
+<div class="help" id="help" hidden><div>
+  <b>→ Space PgDn click</b>next step<br>
+  <b>← PgUp</b>previous step<br>
+  <b>Home / End</b>first / last slide<br>
+  <b>F</b>full screen<br>
+  <b>Ctrl+P</b>print or save as PDF (every slide)<br>
+  <b>Esc</b>close this
+</div></div>
+<div id="print"></div>
+
+<div id="slides">
+
+<!-- 1 -->
+<section class="dark title-slide">
+  <p class="kicker">Self-paced primer · about 15 minutes</p>
+  <h1 style="font-size:150px">Port redirection<br>without SSH</h1>
+  <p class="lede" style="max-width:38ch">What a redirector is, the four tools you'll use in the Non-SSH Redirection Lab, and the mistakes to avoid.</p>
+  <p class="hint">Press → or Space, or click, to go on. Some slides build up one step at a time.</p>
+</section>
+
+<!-- 2 -->
+<section>
+  <div class="head"><p class="kicker">This primer</p><h2>What you'll learn</h2></div>
+  <div class="agenda">
+    <div><span>01</span>Why you'd redirect a port</div>
+    <div><span>04</span>ncat, and nc with a named pipe</div>
+    <div><span>02</span>How a redirector differs from an SSH tunnel</div>
+    <div><span>05</span><p>Windows <code class="netsh-c">netsh portproxy</code></p></div>
+    <div><span>03</span><p><code class="socat-c">socat</code>, step by step</p></div>
+    <div><span>06</span>Chains, traps and testing</div>
+  </div>
+  <div class="spacer"></div>
+  <p class="muted" style="font-size:32px">It helps to have done the SSH tunnel labs first, but you don't need them. Use ← to go back at any time.</p>
+</section>
+
+<!-- 3 -->
+<section>
+  <div class="head"><p class="kicker">01 · Why redirect</p><h2>The lab's network</h2></div>
+  <div class="net" data-net='{}'></div>
+  <div class="caps">
+    <p data-until="0">Five hosts on three networks. You start at <b>op-station</b>, which is on the EDGE network only.</p>
+    <p data-step="1" data-until="1">A host can reach another only if they share a network. <b>relay</b> joins EDGE and CORE. <b>winrelay</b>, a Windows host, joins CORE and the DMZ.</p>
+    <p data-step="2">There's no SSH server here. Instead, you have a shell on every host. In the lab, click a host to type commands on it.</p>
+  </div>
+</section>
+
+<!-- 4 -->
+<section>
+  <div class="head"><p class="kicker">01 · Why redirect</p><h2>You need appsrv's web UI. You can't reach it.</h2></div>
+  <div class="net" data-net='{"hops":[{"step":1,"route":"op>appsrv","fail":true,"stopAt":0.5},{"step":2,"route":"relayd>appsrv","ok":"appsrv"},{"step":3,"route":"op>relay","ok":"relay"}]}'></div>
+  <div class="caps">
+    <p data-until="0">The goal: from op-station, open the web UI on appsrv at <code>10.0.0.50:8080</code>.</p>
+    <p data-step="1" data-until="1"><span class="n bad" aria-label="fails"><svg viewBox="-12 -12 24 24" width="30" height="30" aria-hidden="true"><path d="M-6 -6 L6 6 M6 -6 L-6 6" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/></svg></span><span>A direct connection fails. op-station and appsrv share no network.</span></p>
+    <p data-step="2" data-until="2"><span class="n ok" aria-label="works"><svg viewBox="-12 -12 24 24" width="34" height="34" aria-hidden="true"><path d="M-8 0 L-3 6 L8 -6" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>But relay can reach appsrv: both are on CORE.</span></p>
+    <p data-step="3"><span class="n ok" aria-label="works"><svg viewBox="-12 -12 24 24" width="34" height="34" aria-hidden="true"><path d="M-8 0 L-3 6 L8 -6" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>And op-station can reach relay. A program on relay can take your connection and pass it on.</span></p>
+  </div>
+</section>
+
+<!-- 5 -->
+<section>
+  <div class="head"><p class="kicker">02 · What a redirector is</p><h2>Two connections, joined in the middle</h2></div>
+  <div class="dg"><svg viewBox="0 0 1664 360" role="img" aria-label="op-station connects to a listener on relay; socat on relay opens a second connection to appsrv and copies bytes between the two">
+  <rect class="bx" x="0" y="120" width="300" height="140" rx="12"/>
+  <text class="t1" x="150" y="186" text-anchor="middle">op-station</text>
+  <text class="t2" x="150" y="222" text-anchor="middle">10.10.0.10</text>
+  <rect class="frame" x="560" y="60" width="540" height="260" rx="16"/>
+  <text class="t3" x="590" y="100">RELAY · 10.10.0.20 / 10.0.0.1</text>
+  <rect class="proc socat" x="675" y="140" width="310" height="110" rx="12"/>
+  <text class="ts" x="830" y="190" text-anchor="middle">socat</text>
+  <text class="t2" x="830" y="224" text-anchor="middle">:8080 → 10.0.0.50:8080</text>
+  <rect class="bx" x="1364" y="120" width="300" height="140" rx="12"/>
+  <text class="t1" x="1514" y="186" text-anchor="middle">appsrv</text>
+  <text class="t2" x="1514" y="222" text-anchor="middle">web UI :8080</text>
+  <circle class="lst" cx="560" cy="195" r="13"/>
+  <g data-step="1">
+    <path class="arr" d="M300 195 L532 195"/><path class="mkr-p" d="M546 195 L528 184 L528 206 Z"/>
+    <text class="t3" x="430" y="160" text-anchor="middle">CONNECTION 1</text>
+    <text class="t2" x="430" y="240" text-anchor="middle">to 10.10.0.20:8080</text>
+  </g>
+  <g data-step="2">
+    <path class="arr" d="M1100 195 L1336 195"/><path class="mkr-p" d="M1350 195 L1332 184 L1332 206 Z"/>
+    <text class="t3" x="1232" y="160" text-anchor="middle">CONNECTION 2</text>
+    <text class="t2" x="1232" y="240" text-anchor="middle">to 10.0.0.50:8080</text>
+  </g>
+  <g data-step="3">
+    <path class="arr pipe" d="M590 195 L660 195"/><path class="mkr-n" d="M674 195 L658 185 L658 205 Z"/><path class="mkr-n" d="M574 195 L590 185 L590 205 Z"/>
+    <path class="arr pipe" d="M1000 195 L1084 195"/><path class="mkr-n" d="M1098 195 L1082 185 L1082 205 Z"/><path class="mkr-n" d="M986 195 L1002 185 L1002 205 Z"/>
+    <text class="t2" x="830" y="290" text-anchor="middle">bytes copied both ways</text>
+    <text class="t2" x="1514" y="300" text-anchor="middle">sees a client at 10.0.0.1</text>
+  </g>
+</svg>
+</div>
+  <div class="caps">
+    <p data-until="0">A <b>redirector</b> is a program on a host in the middle. Here it's <code class="socat-c">socat</code>, running on relay.</p>
+    <p data-step="1" data-until="1">First, op-station connects to the redirector's <b>listener</b>: port 8080 on relay, at 10.10.0.20.</p>
+    <p data-step="2" data-until="2">For each connection it accepts, the redirector opens a <b>new</b> connection to its <b>target</b>: 10.0.0.50:8080.</p>
+    <p data-step="3">Then it copies bytes both ways until one side hangs up. appsrv never sees op-station: the connection comes from relay, 10.0.0.1.</p>
+  </div>
+</section>
+
+<!-- 6 -->
+<section>
+  <div class="head"><p class="kicker">02 · What a redirector is</p><h2>How it differs from an SSH tunnel</h2></div>
+  <table class="t compact">
+    <tr><th></th><th>SSH tunnel (<code>-L</code> / <code>-R</code>)</th><th>Redirector</th></tr>
+    <tr><td><b>Needs an SSH server</b></td><td>Yes</td><td>No</td></tr>
+    <tr><td><b>Where you run it</b></td><td>On your own machine</td><td>On the host in the middle</td></tr>
+    <tr><td><b>Encryption</b></td><td>Client to SSH server</td><td><b>None:</b> every hop is plaintext</td></tr>
+    <tr><td><b>Blocked by <code>AllowTcpForwarding no</code></b></td><td>Yes</td><td>No: sshd isn't involved</td></tr>
+    <tr><td><b>Target resolved by</b></td><td>The far end of the tunnel</td><td>The host running the redirector</td></tr>
+  </table>
+  <div class="rule P">The same three questions still apply: where is the listener, who can connect to it, and where does the traffic come out?</div>
+</section>
+
+<!-- 7 -->
+<section>
+  <div class="head"><p class="kicker">03 · socat</p><h2>Reading a socat command</h2></div>
+  <div class="anatomy socat" style="font-size:56px">
+    <div class="seg k-host"><code>socat </code></div>
+    <div class="seg k-listen"><code>TCP-LISTEN:8080</code><span class="lab" style="--r:2"><b>listener</b>accept connections on port 8080, on every interface</span></div>
+    <div class="seg k-opt"><code>,fork</code><span class="lab" style="--r:1"><b>keep serving</b>handle every connection, not just the first</span></div>
+    <div class="seg"><code> </code></div>
+    <div class="seg k-dest"><code>TCP:10.0.0.50:8080</code><span class="lab" style="--r:0"><b>target</b>connect here, as seen from relay</span></div>
+  </div>
+  <div class="spacer"></div>
+  <div class="rule socat" style="font-size:34px">You run this <b>on relay</b>. Without <code>,fork</code>, socat exits when its first connection closes. Add <code>,bind=127.0.0.1</code> to the listener and only relay itself can connect.</div>
+</section>
+
+<!-- 8 -->
+<section>
+  <div class="toprow"><div class="head"><p class="kicker">03 · socat</p><h2>Through socat</h2></div>
+  <p class="cmd"><span class="host">relay$</span> <span class="socat-c">socat TCP-LISTEN:8080,fork TCP:10.0.0.50:8080</span></p></div>
+  <div class="net" data-net='{"listeners":[{"at":"relay-edge","tool":"socat"}],"badges":[{"host":"relay","text":"socat :8080 → 10.0.0.50:8080","tool":"socat"}],"hops":[{"step":1,"route":"op>relay"},{"step":2,"kind":"event","at":[450,140]},{"step":3,"route":"relay>appsrv","ok":"appsrv"}]}'></div>
+  <div class="caps">
+    <p data-until="0">socat is running on relay. Its listener, on the edge of the relay box, accepts connections on every interface.</p>
+    <p data-step="1" data-until="1"><span class="n in">1</span><span>op-station connects to <code>10.10.0.20:8080</code>, relay's address on EDGE. Plaintext.</span></p>
+    <p data-step="2" data-until="2"><span class="n ev">2</span><span>socat accepts it and opens a new connection to <code>10.0.0.50:8080</code>.</span></p>
+    <p data-step="3"><span class="n in">3</span><span>That connection reaches the web UI on appsrv. socat copies the reply back to op-station.</span></p>
+  </div>
+</section>
+
+<!-- 9 -->
+<section>
+  <div class="toprow"><div class="head"><p class="kicker">03 · socat</p><h2>Whose 127.0.0.1?</h2></div>
+  <p class="cmd"><span class="host">relay$</span> <span class="socat-c">socat TCP-LISTEN:9090,fork TCP:127.0.0.1:9090</span></p></div>
+  <div class="net" data-net='{"listeners":[{"at":"relay-edge","tool":"socat"}],"badges":[{"host":"relay","text":"socat :9090 → 127.0.0.1:9090","tool":"socat"}],"hops":[{"step":1,"route":"op>relay"},{"step":2,"route":"relay>self","ok":"relay"}]}'></div>
+  <div class="caps">
+    <p data-until="0">This time the target is <code>127.0.0.1:9090</code>. Which machine is that?</p>
+    <p data-step="1" data-until="1">op-station connects to socat on relay, as before.</p>
+    <p data-step="2"><span class="n ok" aria-label="works"><svg viewBox="-12 -12 24 24" width="34" height="34" aria-hidden="true"><path d="M-8 0 L-3 6 L8 -6" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>socat makes the onward connection <b>from relay</b>, so 127.0.0.1 is relay itself: its admin panel. A redirector reads its target from the host it runs on.</span></p>
+  </div>
+</section>
+
+<!-- 10 -->
+<section>
+  <div class="head"><p class="kicker">04 · ncat</p><h2>ncat: the same idea, another tool</h2></div>
+  <div class="anatomy ncat">
+    <div class="seg k-listen"><code>ncat -l 8080</code><span class="lab" style="--r:1"><b>listener</b>accept a connection on port 8080</span></div>
+    <div class="seg k-opt"><code> --sh-exec </code></div>
+    <div class="seg k-dest"><code>"ncat 10.0.0.50 8080"</code><span class="lab" style="--r:0"><b>target</b>a second ncat dials appsrv, joined to the first</span></div>
+  </div>
+  <div class="spacer"></div>
+  <div class="rule ncat" style="font-size:34px">ncat comes with Nmap. Add <code>-k</code> (<code>--keep-open</code>) to serve more than one connection. <code>ncat -z 10.0.0.50 8080</code> only tests whether a port is open.</div>
+</section>
+
+<!-- 11 -->
+<section>
+  <div class="head"><p class="kicker">04 · nc</p><h2>Plain nc needs a named pipe</h2></div>
+  <div class="dg"><svg viewBox="0 0 1664 430" role="img" aria-label="Two nc processes on relay joined by a shell pipe; a named pipe carries the reply back">
+  <rect class="bx" x="0" y="130" width="260" height="140" rx="12"/>
+  <text class="t1" x="130" y="196" text-anchor="middle">op-station</text>
+  <text class="t2" x="130" y="232" text-anchor="middle">client</text>
+  <rect class="frame" x="330" y="40" width="1004" height="360" rx="16"/>
+  <text class="t3" x="360" y="80">RELAY</text>
+  <rect class="proc ncpipe" x="400" y="140" width="340" height="120" rx="12"/>
+  <text class="t2" x="570" y="208" text-anchor="middle">nc -l 8080</text>
+  <rect class="proc ncpipe" x="920" y="140" width="340" height="120" rx="12"/>
+  <text class="t2" x="1090" y="208" text-anchor="middle">nc 10.0.0.50 8080</text>
+  <rect class="bx" x="1404" y="130" width="260" height="140" rx="12"/>
+  <text class="t1" x="1534" y="196" text-anchor="middle">appsrv</text>
+  <text class="t2" x="1534" y="232" text-anchor="middle">10.0.0.50:8080</text>
+  <g data-step="1">
+    <path class="arr" d="M260 180 L380 180"/><path class="mkr-p" d="M396 180 L378 169 L378 191 Z"/>
+    <path class="arr" d="M740 180 L900 180"/><path class="mkr-p" d="M916 180 L898 169 L898 191 Z"/>
+    <text class="tp" x="830" y="160" text-anchor="middle">|</text>
+    <path class="arr" d="M1260 180 L1384 180"/><path class="mkr-p" d="M1400 180 L1382 169 L1382 191 Z"/>
+    <text class="t3" x="830" y="122" text-anchor="middle">REQUEST</text>
+  </g>
+  <g data-step="2">
+    <path class="arr" d="M1404 230 L1280 230"/><path class="mkr-p" d="M1264 230 L1282 219 L1282 241 Z"/>
+  </g>
+  <g data-step="2" data-until="2">
+    <path class="arr bad" d="M1090 260 L1090 318"/>
+    <circle cx="1090" cy="340" r="20" fill="var(--bad-soft)" stroke="var(--bad)" stroke-width="4"/>
+    <path d="M1083 333 L1097 347 M1097 333 L1083 347" stroke="var(--bad)" stroke-width="4" stroke-linecap="round"/>
+    <text class="tb" x="1124" y="348">reply goes nowhere</text>
+  </g>
+  <g data-step="3">
+    <path class="arr pipe" d="M1090 260 L1090 330 L946 330"/><path class="mkr-n" d="M932 330 L948 320 L948 340 Z"/>
+    <rect class="proc ncpipe" x="730" y="305" width="200" height="50" rx="8"/>
+    <text class="tp" x="830" y="338" text-anchor="middle">/tmp/relay</text>
+    <path class="arr pipe" d="M730 330 L570 330 L570 276"/><path class="mkr-n" d="M570 262 L560 278 L580 278 Z"/>
+    <path class="arr" d="M400 230 L280 230"/><path class="mkr-p" d="M264 230 L282 219 L282 241 Z"/>
+    <text class="t3" x="830" y="384" text-anchor="middle">NAMED PIPE</text>
+  </g>
+</svg>
+</div>
+  <div class="caps">
+    <p data-until="0">Plain <code>nc</code> has no relay mode. You join two copies with shell pipes.</p>
+    <p data-step="1" data-until="1">The shell pipe <code>|</code> carries the request one way: into <code>nc -l</code>, through the pipe, and on to appsrv.</p>
+    <p data-step="2" data-until="2"><span class="n bad" aria-label="fails"><svg viewBox="-12 -12 24 24" width="30" height="30" aria-hidden="true"><path d="M-6 -6 L6 6 M6 -6 L-6 6" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/></svg></span><span>The reply reaches the second nc, but its output goes nowhere. <code>nc -l 8080 | nc 10.0.0.50 8080</code> stalls.</span></p>
+    <p data-step="3">The fix: <code>mkfifo /tmp/relay</code>, then <code>nc -l 8080 &lt; /tmp/relay | nc 10.0.0.50 8080 &gt; /tmp/relay</code>. The named pipe carries the reply back.</p>
+  </div>
+</section>
+
+<!-- 12 -->
+<section>
+  <div class="head"><p class="kicker">05 · Windows</p><h2>Windows: <code class="netsh-c">netsh interface portproxy</code></h2></div>
+  <p class="codebox" style="font-size:27px"><span class="pr">winrelay&gt;</span> netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50</p>
+  <table class="t compact" style="font-size:30px">
+    <tr><th>Part</th><th>Meaning</th></tr>
+    <tr><td><code>v4tov4</code></td><td>IPv4 in, IPv4 out</td></tr>
+    <tr><td><code>listenport=3000</code></td><td>The listener's port. It listens on every interface unless you add <code>listenaddress=</code></td></tr>
+    <tr><td><code>connectaddress=172.16.0.50</code> <code>connectport=3000</code></td><td>The target, as seen from winrelay</td></tr>
+  </table>
+  <div class="rule netsh" style="font-size:32px">Needs an Administrator shell. Rules <b>stay, even after a reboot,</b> until you delete them: list with <code>netsh interface portproxy show all</code>, remove with <code>… delete v4tov4 listenport=3000</code>.</div>
+</section>
+
+<!-- 13 -->
+<section>
+  <div class="head"><p class="kicker">05 · Windows</p><h2>One connection through a portproxy</h2></div>
+  <div class="net" data-net='{"listeners":[{"at":"win-top","tool":"netsh"}],"badges":[{"host":"winrelay","text":"portproxy :3000 → 172.16.0.50:3000","tool":"netsh"}],"hops":[{"step":1,"route":"appsrv>winrelay"},{"step":2,"kind":"event","at":[1050,310]},{"step":3,"route":"winrelay>dmzsrv","ok":"dmzsrv"}]}'></div>
+  <div class="caps">
+    <p data-until="0">The rule from the last slide is set on winrelay. Only winrelay can reach the DMZ.</p>
+    <p data-step="1" data-until="1"><span class="n in">1</span><span>appsrv connects to <code>10.0.0.2:3000</code>, winrelay's address on CORE.</span></p>
+    <p data-step="2" data-until="2"><span class="n ev">2</span><span>The portproxy accepts it and opens a new connection to <code>172.16.0.50:3000</code>.</span></p>
+    <p data-step="3"><span class="n in">3</span><span>That reaches the internal app on dmzsrv, and the reply comes back the same way.</span></p>
+  </div>
+</section>
+
+<!-- 14 -->
+<section>
+  <div class="head"><p class="kicker">06 · Chains</p><h2>Chaining two redirectors</h2></div>
+  <div class="net" data-net='{"listeners":[{"at":"relay-edge","tool":"socat"},{"at":"win-top","tool":"netsh"}],"badges":[{"host":"relay","text":"socat :3000 → 10.0.0.2:3000","tool":"socat"},{"host":"winrelay","text":"portproxy :3000 → 172.16.0.50:3000","tool":"netsh"}],"hops":[{"step":1,"route":"op>relay"},{"step":2,"route":"relay>winrelay"},{"step":3,"route":"winrelay>dmzsrv","ok":"dmzsrv"}]}'></div>
+  <div class="caps">
+    <p data-until="0">To get from op-station to dmzsrv you need two hops. socat on relay points at winrelay; winrelay's portproxy points at dmzsrv.</p>
+    <p data-step="1" data-until="1"><span class="n in">1</span><span>op-station connects to socat on relay: <code>10.10.0.20:3000</code>.</span></p>
+    <p data-step="2" data-until="2"><span class="n in">2</span><span>socat connects to <code>10.0.0.2:3000</code>: the portproxy's listener on winrelay.</span></p>
+    <p data-step="3"><span class="n in">3</span><span>The portproxy connects to dmzsrv. That's three separate plaintext connections, end to end.</span></p>
+  </div>
+</section>
+
+<!-- 15 -->
+<section>
+  <div class="head"><p class="kicker">06 · Traps</p><h2>The loopback trap</h2></div>
+  <div class="stack">
+  <div class="net" data-until="1" data-net='{"listeners":[{"at":"relay-lo","tool":"socat"}],"badges":[{"host":"relay","text":"socat 127.0.0.1:8080 → 10.0.0.50:8080","tool":"socat"}],"hops":[{"step":1,"route":"op>relay-lo","fail":true,"stopAt":0.85}]}'></div>
+  <div class="net" data-step="2" data-net='{"listeners":[{"at":"relay-edge","tool":"socat"}],"badges":[{"host":"relay","text":"socat :8080 → 10.0.0.50:8080","tool":"socat"}],"hops":[{"step":3,"route":"op>relay"},{"step":3,"route":"relay>appsrv","ok":"appsrv"}]}'></div>
+  </div>
+  <div class="caps">
+    <p data-until="0">This socat was started with <code>TCP-LISTEN:8080,bind=127.0.0.1</code>. Its listener is drawn inside the box: relay only.</p>
+    <p data-step="1" data-until="1"><span class="n bad" aria-label="fails"><svg viewBox="-12 -12 24 24" width="30" height="30" aria-hidden="true"><path d="M-6 -6 L6 6 M6 -6 L-6 6" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round"/></svg></span><span>op-station connects to <code>10.10.0.20:8080</code>: refused. Nothing listens on that address.</span></p>
+    <p data-step="2" data-until="2">Stop the old socat first: two listeners can't share a port. Then start it again without <code>bind=</code>, or with <code>bind=0.0.0.0</code>.</p>
+    <p data-step="3"><span class="n ok" aria-label="works"><svg viewBox="-12 -12 24 24" width="34" height="34" aria-hidden="true"><path d="M-8 0 L-3 6 L8 -6" fill="none" stroke="#fff" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg></span><span>Now op-station's connection is accepted and relayed to the web UI.</span></p>
+  </div>
+</section>
+
+<!-- 16 -->
+<section>
+  <div class="head"><p class="kicker">06 · Testing</p><h2>Testing a port before you rely on it</h2></div>
+  <table class="t">
+    <tr><th>Runs on</th><th>Command</th><th>What it tells you</th></tr>
+    <tr><td>Linux</td><td><code>nc -zv 10.0.0.50 8080</code></td><td>Whether the port accepts a connection</td></tr>
+    <tr><td>Linux</td><td><code>ncat -z 10.0.0.50 8080</code></td><td>The same, with ncat</td></tr>
+    <tr><td>Windows</td><td><code>Test-NetConnection 172.16.0.50 -Port 3000</code></td><td><code>TcpTestSucceeded</code>: True or False</td></tr>
+  </table>
+  <div class="rule P">Test from the host that will make the connection. On relay, test the target. On op-station, test relay's listener. Build a chain from the far end back, testing each hop.</div>
+</section>
+
+<!-- 17 -->
+<section>
+  <div class="head"><p class="kicker">Cheat sheet</p><h2>Four ways to relay port 8080</h2></div>
+  <table class="t" style="font-size:28px">
+    <tr><th>Tool</th><th>Runs on</th><th>Relay command</th><th>Watch out for</th></tr>
+    <tr><td><span class="tagl socat">socat</span></td><td>Linux</td><td class="cmdc"><code>socat TCP-LISTEN:8080,fork TCP:10.0.0.50:8080</code></td><td><code>bind=127.0.0.1</code> shuts out other hosts</td></tr>
+    <tr><td><span class="tagl ncat">ncat</span></td><td>Linux</td><td class="cmdc"><code>ncat -l 8080 --sh-exec "ncat 10.0.0.50 8080"</code></td><td>Stops after one connection without <code>-k</code></td></tr>
+    <tr><td><span class="tagl ncpipe">nc + pipe</span></td><td>Linux</td><td class="cmdc"><code>mkfifo /tmp/relay</code><br><code>nc -l 8080 &lt; /tmp/relay | nc 10.0.0.50 8080 &gt; /tmp/relay</code></td><td>Without the pipe, replies are lost</td></tr>
+    <tr><td><span class="tagl netsh">portproxy</span></td><td>Windows</td><td class="cmdc"><code>netsh interface portproxy add v4tov4 listenport=8080 connectport=8080 connectaddress=10.0.0.50</code></td><td>Stays until deleted. Needs Administrator</td></tr>
+  </table>
+  <p class="muted" style="font-size:28px">Real hosts differ a little: some versions of nc want <code>nc -l -p 8080</code>, and a real Windows host must allow the port through its firewall.</p>
+</section>
+
+<!-- 18 -->
+<section>
+  <div class="head"><p class="kicker">Before you build one</p><h2>Use redirectors with care</h2></div>
+  <div class="cards c2">
+    <div class="card P"><h3>Everything is plaintext</h3><p>No hop is encrypted. Anyone watching a network along the way can read the traffic.</p></div>
+    <div class="card B"><h3>They go around segmentation</h3><p>A redirector joins networks that were kept apart on purpose. Only build one on systems you're authorised to use.</p></div>
+    <div class="card T"><h3>sshd settings don't stop them</h3><p><code>AllowTcpForwarding no</code> controls SSH forwarding only. Anyone with a shell can still run socat.</p></div>
+    <div class="card netsh"><h3>Clean up afterwards</h3><p>Stop redirectors when you're done. A portproxy rule stays until you delete it, even after a reboot.</p></div>
+  </div>
+</section>
+
+<!-- 19 -->
+<section class="dark">
+  <div class="head"><p class="kicker">You're ready</p><h2>Open the Non-SSH Redirection Lab</h2></div>
+  <p class="cmdline" style="font:500 48px var(--f-mono);color:var(--prompt);margin:0">justinbergman.github.io/tunnels/redirect/</p>
+  <ol class="list2">
+    <li>Reach the web UI <span class="tagl socat">socat</span></li>
+    <li>Reach postgres with ncat <span class="tagl ncat">ncat</span></li>
+    <li>Windows portproxy <span class="tagl netsh">netsh</span></li>
+    <li>Chain across two jumps <span class="tagl chain">chain</span></li>
+    <li>Two-way relay with nc <span class="tagl ncpipe">nc + pipe</span></li>
+    <li>The loopback trap <span class="tagl socat">socat</span></li>
+  </ol>
+  <p class="lede" style="max-width:none;font-size:34px">Click a host on the map to type commands there. Try each challenge before opening its hint.</p>
+</section>
+
+</div>
+
+<script>
+(function(){
+const NS='http://www.w3.org/2000/svg';
+const $=s=>document.querySelector(s);
+function el(tag,a,parent){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(parent)parent.appendChild(e);return e;}
+function tx(parent,x,y,s,cls,anchor){const t=el('text',{x,y,class:cls,'text-anchor':anchor||'middle'},parent);t.textContent=s;return t;}
+
+/* ---------- network diagram builder ---------- */
+// The Non-SSH Redirection Lab's network, in a 1664x505 viewBox. Every hop is a plaintext TCP connection (amber).
+const HW=150,HH=70;
+const HOSTS={
+  'op-station':{x:150,y:140,ip:'10.10.0.10',sv:'Linux · dev app 127.0.0.1:3000'},
+  relay:{x:600,y:140,ip:'10.10.0.20 · 10.0.0.1',sv:'Linux · admin 127.0.0.1:9090'},
+  appsrv:{x:1514,y:140,ip:'10.0.0.50',sv:'web UI :8080 · postgres :5432'},
+  winrelay:{x:1050,y:380,ip:'10.0.0.2 · 172.16.0.1',sv:'Windows'},
+  dmzsrv:{x:1514,y:380,ip:'172.16.0.50',sv:'internal app :3000'}
+};
+// Listener spots: on a box edge = bound to every interface; just inside the box = 127.0.0.1 only.
+const SPOTS={'relay-edge':[450,140],'relay-lo':[482,104],'win-top':[1050,310]};
+// Named routes: d = the drawn line, m = the path the packet rides when it differs (through a host box).
+const ROUTES={
+  'op>relay':{d:'M300 140 L450 140'},
+  'op>relay-lo':{d:'M300 140 L450 140 L482 104'},
+  'op>appsrv':{d:'M150 70 C 150 14, 1514 14, 1514 70'},
+  'relayd>appsrv':{d:'M750 140 L1364 140'},
+  'relay>appsrv':{d:'M750 140 L1364 140',m:'M450 140 L1364 140'},
+  'relay>winrelay':{d:'M750 140 L1050 140 L1050 310',m:'M450 140 L1050 140 L1050 310'},
+  'relay>self':{d:'M450 140 C 450 26, 680 26, 680 70'},
+  'appsrv>winrelay':{d:'M1364 140 L1050 140 L1050 310'},
+  'winrelay>dmzsrv':{d:'M1200 380 L1364 380',m:'M1050 310 L1050 380 L1364 380'}
+};
+function badge(g,host,text,cls,row){
+  const H=HOSTS[host],w=Math.max(120,text.length*12.8+28),y=H.y+HH+16+row*44;
+  const b=el('g',{class:'bdg '+cls},g);
+  el('rect',{x:H.x-w/2,y,width:w,height:36,rx:6},b);
+  tx(b,H.x,y+25,text);
+}
+function buildNet(div){
+  const cfg=JSON.parse(div.dataset.net||'{}');
+  const svg=el('svg',{viewBox:'0 0 1664 505',role:'img','aria-label':'Network diagram: op-station on the edge network, relay between edge and core, appsrv on core, winrelay between core and the DMZ, dmzsrv in the DMZ'});
+  const g=el('g',{},svg);
+  ['M300 140 L450 140','M750 140 L1364 140','M1050 140 L1050 310','M1200 380 L1364 380'].forEach(d=>el('path',{d,class:'link'},g));
+  el('circle',{cx:1050,cy:140,r:7,class:'jn'},g);
+  tx(g,375,180,'EDGE','zone-l');tx(g,375,204,'10.10.0.0/24','zone-s');
+  tx(g,1207,104,'CORE','zone-l');tx(g,1207,126,'10.0.0.0/24','zone-s');
+  tx(g,1282,420,'DMZ','zone-l');tx(g,1282,444,'172.16.0.0/24','zone-s');
+  Object.entries(HOSTS).forEach(([id,H])=>{
+    el('rect',{x:H.x-HW,y:H.y-HH,width:HW*2,height:HH*2,rx:12,class:'box'+((cfg.hl||[]).includes(id)?' hl':'')},g);
+    tx(g,H.x,H.y-14,id,'nm');tx(g,H.x,H.y+20,H.ip,'ip');tx(g,H.x,H.y+48,H.sv,'sv');
+  });
+  const rows={};
+  (cfg.listeners||[]).forEach(l=>{
+    const [x,y]=SPOTS[l.at];
+    const c=el('circle',{cx:x,cy:y,r:12,class:'lst '+l.tool},g);
+    if(l.step!==undefined) c.dataset.step=l.step;
+    if(l.until!==undefined) c.dataset.until=l.until;
+  });
+  (cfg.badges||[]).forEach(b=>{
+    const r=rows[b.host]=(rows[b.host]||0);rows[b.host]++;
+    badge(g,b.host,b.text,b.tool+(b.fail?' fail':''),r);
+    if(b.step!==undefined) g.lastChild.dataset.step=b.step;
+    if(b.until!==undefined) g.lastChild.dataset.until=b.until;
+  });
+  const layer=el('g',{},svg);
+  const hops=cfg.hops||[];
+  const moving=hops.map((h,i)=>({h,i})).filter(o=>o.h.kind!=='event');
+  hops.forEach((h,i)=>{
+    if(h.kind==='event'){
+      const [x,y]=h.at;
+      const c=el('circle',{cx:x,cy:y,r:16,class:'pulse'},layer);c.dataset.step=h.step;c.dataset.until=h.step;
+      return;
+    }
+    const R=ROUTES[h.route];
+    const p=el('path',{d:R.d,class:'hop'+(h.fail?' fail':'')},layer);
+    p.dataset.step=h.step;p.dataset.hop='h'+i;
+    if(R.m){const mp=el('path',{d:R.m,fill:'none',stroke:'none'},layer);mp.dataset.motion='h'+i;}
+    const k=moving.findIndex(o=>o.i===i),next=moving[k+1];
+    const pk=el('g',{class:'pkt'},layer);
+    el('circle',{r:26,class:'ring'},pk);el('circle',{r:13},pk);
+    pk.dataset.step=h.step;pk.dataset.path='h'+i;pk.dataset.stop=h.fail?(h.stopAt||1):1;
+    if(next&&next.h.step>h.step) pk.dataset.until=next.h.step-1;
+    else if(next) pk.dataset.until=h.step;
+    if(h.fail){pk.dataset.dead='1';const m=el('g',{class:'mark bad'},layer);m.dataset.step=h.step;m.dataset.at='h'+i;el('circle',{r:22},m);el('path',{d:'M-8 -8 L8 8 M8 -8 L-8 8',class:'mk'},m);}
+    if(h.ok){
+      const H=HOSTS[h.ok];
+      const m=el('g',{class:'mark ok',transform:`translate(${H.x+HW-6} ${H.y-HH+6})`},layer);m.dataset.step=h.step;
+      el('circle',{r:22},m);el('path',{d:'M-10 0 L-3 8 L10 -8',class:'mk'},m);
+    }
+  });
+  div.appendChild(svg);
+}
+
+/* ---------- deck ---------- */
+const SRC=[...document.querySelectorAll('#slides > section')];
+SRC.forEach(s=>s.querySelectorAll('.net').forEach(buildNet));
+const STEPS=SRC.map(s=>Math.max(0,...[...s.querySelectorAll('[data-step]')].map(e=>+e.dataset.step||0)));
+const NOTES=SRC.map(s=>{const a=s.querySelector('aside.notes');return a?a.textContent.trim():'';});
+const reduce=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+function mount(stage,i){
+  stage.textContent='';
+  const c=SRC[i].cloneNode(true);c.classList.add('slide');
+  stage.appendChild(c);
+  return c;
+}
+// The path a packet rides: its motion path if it has one, else the drawn hop. Looked up in its own diagram.
+function rideOf(node,id){
+  const svg=node.ownerSVGElement||node.closest('svg');
+  return svg.querySelector(`path[data-motion="${id}"]`)||svg.querySelector(`path[data-hop="${id}"]`);
+}
+function placeMarks(sec){
+  sec.querySelectorAll('.mark[data-at]').forEach(m=>{
+    const p=rideOf(m,m.dataset.at);if(!p) return;
+    const pk=m.ownerSVGElement.querySelector(`.pkt[data-path="${m.dataset.at}"]`);
+    let pt;try{pt=p.getPointAtLength(p.getTotalLength()*(+(pk&&pk.dataset.stop)||1));}catch(e){return;}
+    m.setAttribute('transform',`translate(${pt.x} ${pt.y})`);
+  });
+}
+function placePacket(pk,frac){
+  const p=rideOf(pk,pk.dataset.path);if(!p) return;
+  let pt;try{pt=p.getPointAtLength(p.getTotalLength()*frac);}catch(e){return;}
+  pk.setAttribute('transform',`translate(${pt.x} ${pt.y})`);
+}
+let animToken=0;
+// Show slide state at click k. If animate, packets whose step is k travel along their paths.
+function applyStep(sec,k,animate){
+  sec.querySelectorAll('[data-step],[data-until]').forEach(e=>{
+    const s=+(e.dataset.step||0),u=e.dataset.until!==undefined?+e.dataset.until:Infinity;
+    const on=k>=s&&k<=u;
+    e.classList.toggle('off',!on);e.classList.toggle('on',on);
+  });
+  placeMarks(sec);
+  const my=++animToken;
+  const pks=[...sec.querySelectorAll('.pkt')];
+  const anim=animate&&!reduce();
+  pks.forEach(pk=>{
+    pk.classList.toggle('dead',false);
+    placePacket(pk,anim&&+pk.dataset.step===k?0:+pk.dataset.stop);
+    if(pk.dataset.dead&&k>+pk.dataset.step)pk.classList.add('dead');
+  });
+  const groups={};pks.forEach(pk=>(groups[pk.dataset.step]=groups[pk.dataset.step]||[]).push(pk));
+  Object.values(groups).forEach(g=>g.slice(0,-1).forEach(pk=>{pk.classList.add('off');pk.classList.remove('on');}));
+  const moving=pks.filter(pk=>+pk.dataset.step===k);
+  sec.querySelectorAll('.mark').forEach(m=>{if(+m.dataset.step===k&&animate&&!reduce()) m.classList.add('off');});
+  if(!animate||reduce()||!moving.length){moving.forEach(pk=>{if(pk.dataset.dead)pk.classList.add('dead');});return;}
+  // Hops in the same click play one after another; a packet waits hidden until its turn.
+  const hops=moving.map(pk=>pk.ownerSVGElement.querySelector(`path[data-hop="${pk.dataset.path}"]`));
+  const rides=moving.map(pk=>rideOf(pk,pk.dataset.path));
+  moving.forEach((pk,j)=>{placePacket(pk,0);if(j>0){pk.classList.add('off');hops[j].classList.add('off');}});
+  moving[0].classList.remove('off');moving[0].classList.add('on');
+  (async()=>{
+    for(let j=0;j<moving.length;j++){
+      if(my!==animToken) return;
+      const pk=moving[j],p=rides[j];
+      if(j>0){moving[j-1].classList.add('off');pk.classList.remove('off');hops[j].classList.remove('off');}
+      const len=p.getTotalLength(),end=len*(+pk.dataset.stop),dur=Math.min(1900,Math.max(650,end*2.2));
+      await new Promise(done=>{
+        const t0=performance.now();
+        (function f(now){
+          if(my!==animToken) return done();
+          let t=Math.min(1,(now-t0)/dur);t=-(Math.cos(Math.PI*t)-1)/2;
+          const pt=p.getPointAtLength(end*t);pk.setAttribute('transform',`translate(${pt.x} ${pt.y})`);
+          if(t<1) requestAnimationFrame(f); else done();
+        })(t0);
+      });
+    }
+    if(my!==animToken) return;
+    moving.forEach(pk=>{if(pk.dataset.dead)pk.classList.add('dead');});
+    sec.querySelectorAll('.mark').forEach(m=>{if(+m.dataset.step===k) m.classList.remove('off');});
+  })();
+}
+function fit(frame,stage){
+  const r=frame.getBoundingClientRect(),s=Math.min(r.width/1920,r.height/1080);
+  stage.style.transform=`translate(${(r.width-1920*s)/2}px,${(r.height-1080*s)/2}px) scale(${s})`;
+}
+
+const params=new URLSearchParams(location.search);
+const NOTES_MODE=params.has('notes');
+const SELF=document.body.dataset.mode==='self';
+const chan='BroadcastChannel' in window?new BroadcastChannel('redirect-primer-deck'):null;
+let cur={i:0,k:0};
+
+function readHash(){
+  const m=/^#(\d+)(?:\.(\d+))?$/.exec(location.hash);
+  if(!m) return null;
+  const i=Math.min(SRC.length-1,Math.max(0,+m[1]-1));
+  return {i,k:Math.min(STEPS[i],+(m[2]||0))};
+}
+function nextOf(s){return s.k<STEPS[s.i]?{i:s.i,k:s.k+1}:s.i<SRC.length-1?{i:s.i+1,k:0}:null;}
+function prevOf(s){return s.k>0?{i:s.i,k:s.k-1}:s.i>0?{i:s.i-1,k:STEPS[s.i-1]}:null;}
+
+/* main view */
+let mainSec=null;
+function show(s,{animate=true,broadcast=true}={}){
+  const stage=$('#stage');
+  const forwardStep=mainSec&&s.i===cur.i&&s.k===cur.k+1;
+  if(!mainSec||s.i!==cur.i){
+    mainSec=mount(stage,s.i);
+    if(animate&&!reduce()) mainSec.classList.add('enter');
+    mainSec.classList.add('still');applyStep(mainSec,s.k,false);
+    void mainSec.offsetWidth;mainSec.classList.remove('still');
+  } else applyStep(mainSec,s.k,animate&&forwardStep);
+  cur={i:s.i,k:s.k};
+  $('#b-pos').textContent=`${s.i+1} / ${SRC.length}`;
+  const pr=$('#prog');if(pr) pr.style.width=`${(s.i+(STEPS[s.i]?s.k/(STEPS[s.i]+1):0)+1)/SRC.length*100}%`;
+  history.replaceState(null,'',`#${s.i+1}${s.k?'.'+s.k:''}`);
+  if(broadcast&&chan) chan.postMessage({type:'go',i:s.i,k:s.k});
+}
+
+/* speaker view */
+let svCur,svNext,svT0=Date.now(),svPaused=0,svPauseAt=0;
+function buildSpeaker(){
+  document.body.classList.add('notes-mode');
+  $('#main').remove();$('#bar').remove();
+  const wrap=document.createElement('div');wrap.className='sv';
+  wrap.innerHTML=`<div><div class="sv-lab">Current</div><div class="frame sv-cur" id="sv-cur"><div class="stage"></div></div></div>
+  <div class="sv-side"><div class="sv-lab">Next</div><div class="frame sv-next" id="sv-next"><div class="stage"></div></div>
+  <div class="sv-pos" id="sv-pos"></div>
+  <div class="sv-clock"><span id="sv-el">0:00</span><small>elapsed</small><button type="button" id="sv-pause">Pause</button><button type="button" id="sv-reset">Reset</button></div>
+  <div class="sv-clock"><span id="sv-now"></span><small>time</small></div>
+  <div class="sv-nav"><button type="button" id="sv-prev">‹ Back</button><button type="button" id="sv-fwd">Next ›</button></div></div>
+  <div class="sv-notes" id="sv-notes"></div>`;
+  document.body.prepend(wrap);
+  svCur=$('#sv-cur');svNext=$('#sv-next');
+  const ro=new ResizeObserver(()=>{fit(svCur,svCur.firstChild);fit(svNext,svNext.firstChild);});
+  ro.observe(svCur);ro.observe(svNext);
+  $('#sv-prev').onclick=()=>step(-1);$('#sv-fwd').onclick=()=>step(1);
+  $('#sv-reset').onclick=()=>{svT0=Date.now();svPaused=0;svPauseAt=svPauseAt?Date.now():0;};
+  $('#sv-pause').onclick=e=>{if(svPauseAt){svPaused+=Date.now()-svPauseAt;svPauseAt=0;e.target.textContent='Pause';}else{svPauseAt=Date.now();e.target.textContent='Resume';}};
+  setInterval(tick,500);tick();
+}
+function tick(){
+  const ms=(svPauseAt||Date.now())-svT0-svPaused,s=Math.floor(ms/1000);
+  $('#sv-el').textContent=`${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`;
+  $('#sv-now').textContent=new Date().toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+}
+function showSpeaker(s,{broadcast=true}={}){
+  cur={i:s.i,k:s.k};
+  const a=mount(svCur.firstChild,s.i);a.classList.add('still');applyStep(a,s.k,false);
+  const n=nextOf(s);
+  if(n){const b=mount(svNext.firstChild,n.i);b.classList.add('still');applyStep(b,n.k,false);}
+  else{svNext.firstChild.textContent='';}
+  $('#sv-pos').textContent=`Slide ${s.i+1} / ${SRC.length}`+(STEPS[s.i]?` · click ${s.k} of ${STEPS[s.i]}`:'')+(n?'':' · end');
+  $('#sv-notes').textContent=NOTES[s.i]||'(no notes)';
+  if(broadcast&&chan) chan.postMessage({type:'go',i:s.i,k:s.k});
+}
+
+const go=(s,o)=>NOTES_MODE?showSpeaker(s,o):show(s,o);
+function step(d){const s=d>0?nextOf(cur):prevOf(cur);if(s) go(s);}
+
+/* print: every slide at its final click */
+function buildPrint(){
+  const box=$('#print');box.textContent='';
+  SRC.forEach((_,i)=>{
+    const w=document.createElement('div');box.appendChild(w);
+    const s=mount(w,i);s.classList.add('still');applyStep(s,STEPS[i],false);
+    w.appendChild(s);
+  });
+}
+addEventListener('beforeprint',buildPrint);
+
+/* input */
+addEventListener('keydown',e=>{
+  if(e.target.closest&&e.target.closest('select,input,textarea')) return;
+  if(e.ctrlKey||e.metaKey||e.altKey) return;
+  const k=e.key;
+  if(!$('#help')?.hidden&&k==='Escape'){ $('#help').hidden=true;return;}
+  if(['ArrowRight','ArrowDown','PageDown',' ','Enter','n','N'].includes(k)){e.preventDefault();step(1);}
+  else if(['ArrowLeft','ArrowUp','PageUp','Backspace','p','P'].includes(k)){e.preventDefault();step(-1);}
+  else if(k==='Home'){e.preventDefault();go({i:0,k:0});}
+  else if(k==='End'){e.preventDefault();go({i:SRC.length-1,k:STEPS[SRC.length-1]});}
+  else if(!NOTES_MODE&&(k==='f'||k==='F')) toggleFull();
+  else if(!NOTES_MODE&&!SELF&&(k==='s'||k==='S')) openNotes();
+  else if(!NOTES_MODE&&(k==='b'||k==='B'||k==='.')) $('#blackout').hidden=!$('#blackout').hidden;
+  else if(!NOTES_MODE&&k==='?') $('#help').hidden=!$('#help').hidden;
+});
+if(chan) chan.onmessage=e=>{
+  const m=e.data;
+  if(m.type==='go'){
+    if(NOTES_MODE) showSpeaker(m,{broadcast:false});
+    else show(m,{broadcast:false});
+  } else if(m.type==='hello'&&!NOTES_MODE) chan.postMessage({type:'go',i:cur.i,k:cur.k});
+};
+
+function toggleFull(){
+  if(document.fullscreenElement) document.exitFullscreen();
+  else document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().catch(()=>{});
+}
+function openNotes(){
+  const w=window.open(location.pathname+'?notes'+location.hash,'redirect-primer-deck-notes','width=1280,height=820');
+  if(!w) alert('Allow pop-ups for this site to open the speaker view.');
+}
+
+if(NOTES_MODE){
+  buildSpeaker();
+  showSpeaker(readHash()||{i:0,k:0},{broadcast:false});
+  if(chan) chan.postMessage({type:'hello'});
+} else {
+  const frame=$('#main'),stage=$('#stage');
+  new ResizeObserver(()=>fit(frame,stage)).observe(frame);
+  show(readHash()||{i:0,k:0},{animate:false});
+  frame.addEventListener('click',e=>{if(e.target.closest('a,button,select')) return;step(1);});
+  let tx0=null;
+  frame.addEventListener('touchstart',e=>{tx0=e.touches[0].clientX;},{passive:true});
+  frame.addEventListener('touchend',e=>{if(tx0===null)return;const dx=e.changedTouches[0].clientX-tx0;if(Math.abs(dx)>50){step(dx<0?1:-1);}tx0=null;});
+  $('#b-prev').onclick=()=>step(-1);$('#b-next').onclick=()=>step(1);
+  $('#b-full').onclick=toggleFull;
+  $('#b-help').onclick=()=>{$('#help').hidden=false;};
+  $('#help').onclick=()=>{$('#help').hidden=true;};
+  $('#b-labs').onchange=e=>{if(e.target.value) location.href=e.target.value;};
+  document.addEventListener('fullscreenchange',()=>{$('#b-full').textContent=document.fullscreenElement?'Exit full screen':'Full screen';});
+  // Hide the control bar when the mouse is still.
+  let idle;const bar=$('#bar');
+  const wake=()=>{bar.classList.remove('hide');clearTimeout(idle);if(!SELF) idle=setTimeout(()=>bar.classList.add('hide'),2500);};
+  addEventListener('mousemove',wake);wake();
+  addEventListener('hashchange',()=>{const s=readHash();if(s&&(s.i!==cur.i||s.k!==cur.k)) show(s,{animate:false});});
+}
+})();
+</script>
+</body>
+</html>
