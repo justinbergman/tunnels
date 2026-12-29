@@ -24,6 +24,7 @@ Every page has a **Lab** dropdown at the top for switching between them:
 - Other keys: **B** blanks the screen, **Home**/**End** jump to the first or last slide, **?** lists the shortcuts.
 - PDF handout: print the page (Ctrl+P / Cmd+P) and save as PDF. Each slide prints on its own page, fully revealed.
 - A link like `#11.3` opens slide 11 at its third step.
+- Lecture notes: [`intro/lecture-notes.md`](intro/lecture-notes.md) follows the deck slide by slide, with what each click shows, what to say, likely questions and timings for a one-hour brief.
 
 ## What it covers
 
