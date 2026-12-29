@@ -261,12 +261,13 @@ body.notes-mode{overflow:auto;background:#0b1117;color:#d3dee9}
   <button type="button" id="b-next" aria-label="Next">›</button>
   <button type="button" id="b-full">Full screen</button>
   <button type="button" id="b-notes">Speaker view</button>
-  <select id="b-labs" aria-label="Go to a lab">
-    <option value="">Labs…</option>
-    <option value="https://justinbergman.github.io/tunnels/">Basic SSH Tunnel Lab</option>
-    <option value="https://justinbergman.github.io/tunnels/advanced/">Advanced SSH Tunnel Lab</option>
+  <select id="b-labs" aria-label="Go to another page">
+    <option value="">Go to…</option>
+    <option value="https://justinbergman.github.io/tunnels/">Home</option>
+    <option value="https://justinbergman.github.io/tunnels/ssh/basic/">Basic SSH Tunnel Lab</option>
+    <option value="https://justinbergman.github.io/tunnels/ssh/advanced/">Advanced SSH Tunnel Lab</option>
     <option value="https://justinbergman.github.io/tunnels/redirect/">Non-SSH Redirection Lab</option>
-    <option value="https://justinbergman.github.io/tunnels/final/">Tunnel/Redirection Sandbox</option>
+    <option value="https://justinbergman.github.io/tunnels/sandbox/">Tunnel/Redirection Sandbox</option>
   </select>
   <button type="button" id="b-help" aria-label="Keyboard shortcuts">?</button>
 </div>
@@ -700,10 +701,10 @@ The point: tunnelling is a standard admin tool and a standard attacker technique
 <section class="labs">
   <div class="head"><p class="kicker">08 · The labs</p><h2>Four labs, in order</h2></div>
   <div class="cards c4">
-    <div class="card L"><span class="lvl">Start here</span><h3>Basic SSH Tunnel Lab</h3><p>The network from today. <code>-L</code>, <code>-R</code>, bind addresses, sshd_config. Nine challenges.</p><span class="url">/tunnels/</span></div>
-    <div class="card L"><span class="lvl">Next</span><h3>Advanced SSH Tunnel Lab</h3><p>Build your own network. Several SSH sessions at once, chained through earlier tunnels.</p><span class="url">/tunnels/advanced/</span></div>
+    <div class="card L"><span class="lvl">Start here</span><h3>Basic SSH Tunnel Lab</h3><p>The network from today. <code>-L</code>, <code>-R</code>, bind addresses, sshd_config. Nine challenges.</p><span class="url">/tunnels/ssh/basic/</span></div>
+    <div class="card L"><span class="lvl">Next</span><h3>Advanced SSH Tunnel Lab</h3><p>Build your own network. Several SSH sessions at once, chained through earlier tunnels.</p><span class="url">/tunnels/ssh/advanced/</span></div>
     <div class="card R"><span class="lvl">Then</span><h3>Non-SSH Redirection Lab</h3><p>Relays without SSH: <code>socat</code>, <code>ncat</code>, <code>nc</code> with a named pipe, Windows <code>netsh portproxy</code>.</p><span class="url">/tunnels/redirect/</span></div>
-    <div class="card T"><span class="lvl">Last</span><h3>Tunnel/Redirection Sandbox</h3><p>Everything combined: SSH tunnels and redirectors chained across Linux and Windows hosts.</p><span class="url">/tunnels/final/</span></div>
+    <div class="card T"><span class="lvl">Last</span><h3>Tunnel/Redirection Sandbox</h3><p>Everything combined: SSH tunnels and redirectors chained across Linux and Windows hosts.</p><span class="url">/tunnels/sandbox/</span></div>
   </div>
   <p class="muted" style="font-size:32px">All at <code style="color:var(--ink)">justinbergman.github.io/tunnels</code>. Each page has a Lab menu at the top for switching between them.</p>
   <aside class="notes">Every lab page has a Lab menu at the top for moving between them.
@@ -727,7 +728,7 @@ Today: the Basic lab. Do the Sandbox examples first, then the Challenges tab. Hi
 <section class="dark title-slide">
   <p class="kicker">Your turn</p>
   <h1 style="font-size:140px">Open the Basic lab</h1>
-  <p class="cmdline" style="font-size:52px">justinbergman.github.io/tunnels/</p>
+  <p class="cmdline" style="font-size:52px">justinbergman.github.io/tunnels/ssh/basic/</p>
   <p class="lede">Remember the three questions: where's the listener, who can connect, where does it come out?</p>
   <aside class="notes">Leave this up while students open the lab.</aside>
 </section>
