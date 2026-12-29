@@ -1,10 +1,10 @@
 # SSH tunnels lecture notes
 
-Speaker notes for the [intro deck](https://justinbergman.github.io/tunnels/intro/) (`intro/index.html`). Last updated Dec 29, 2026.
+Speaker notes for the [intro deck](https://justinbergman.github.io/tunnels/ssh/slides/) (`ssh/slides/index.html`). Last updated Dec 29, 2026.
 
 ## How to use these notes
 
-These notes follow the live deck at [justinbergman.github.io/tunnels/intro/](https://justinbergman.github.io/tunnels/intro/), all 29 slides, in order. Plan on about one hour, including a live demo of the first lab challenge at the end.
+These notes follow the live deck at [justinbergman.github.io/tunnels/ssh/slides/](https://justinbergman.github.io/tunnels/ssh/slides/), all 29 slides, in order. Plan on about one hour, including a live demo of the first lab challenge at the end.
 
 Each slide has the same parts:
 
@@ -464,10 +464,10 @@ ssh -N -o ExitOnForwardFailure=yes user@203.0.113.10 \
 
 | Order | Lab | What it adds | Path |
 | --- | --- | --- | --- |
-| Start here | Basic SSH Tunnel Lab | Today’s network: -L, -R, bind addresses, sshd\_config. Nine challenges. | `/tunnels/` |
-| Next | Advanced SSH Tunnel Lab | Build your own network. Several SSH sessions at once, chained through earlier tunnels. | `/tunnels/advanced/` |
+| Start here | Basic SSH Tunnel Lab | Today’s network: -L, -R, bind addresses, sshd\_config. Nine challenges. | `/tunnels/ssh/basic/` |
+| Next | Advanced SSH Tunnel Lab | Build your own network. Several SSH sessions at once, chained through earlier tunnels. | `/tunnels/ssh/advanced/` |
 | Then | Non-SSH Redirection Lab | Relays without SSH: socat, ncat, nc with a named pipe, Windows netsh portproxy. | `/tunnels/redirect/` |
-| Last | Tunnel/Redirection Sandbox | Everything combined, across Linux and Windows hosts. | `/tunnels/final/` |
+| Last | Tunnel/Redirection Sandbox | Everything combined, across Linux and Windows hosts. | `/tunnels/sandbox/` |
 
 **Clicks:** none.
 
@@ -492,7 +492,7 @@ ssh -N -o ExitOnForwardFailure=yes user@203.0.113.10 \
 
 ### Slide 29 · Open the Basic lab
 
-**On screen:** justinbergman.github.io/tunnels/ and the three questions: where’s the listener, who can connect, where does it come out?
+**On screen:** justinbergman.github.io/tunnels/ssh/basic/ and the three questions: where’s the listener, who can connect, where does it come out?
 
 **Clicks:** none.
 
