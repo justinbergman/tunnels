@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Interactive labs and slides for learning SSH tunnels and non-SSH port redirection.">
+<title>SSH Tunneling and Redirection Labs</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@400;500;600;700&display=swap">
+<style>
+:root{--bg:#eef2f5;--ink:#16202b;--muted:#5d6b7b;--line:#cfd8e1;--link:#2d5bc9;color-scheme:light}
+@media (prefers-color-scheme: dark){:root{--bg:#0c1218;--ink:#e2e9f0;--muted:#8a98a8;--line:#26323f;--link:#79a0f5;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.45 "IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:max(40px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(48px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left))}
+h1{margin:0 0 32px;font-size:34px;line-height:1.1;text-wrap:balance}
+h2{margin:32px 0 4px;font-size:21px}
+ul{list-style:none;margin:0;padding:0}
+li{padding:12px 0;border-top:1px solid var(--line)}
+a{color:var(--link);font-weight:600;font-size:18px;text-underline-offset:3px}
+a:focus-visible{outline:2px solid var(--link);outline-offset:3px}
+li span{display:block;color:var(--muted)}
+</style>
+</head>
+<body>
+<main>
+  <h1>SSH Tunneling and Redirection Labs</h1>
+
+  <h2>SSH tunnels</h2>
+  <ul>
+    <li><a href="ssh/slides/">Intro to SSH Tunnels</a><span>Slides</span></li>
+    <li><a href="ssh/basic/">Basic SSH Tunnel Lab</a><span>Lab: -L and -R on a fixed network</span></li>
+    <li><a href="ssh/advanced/">Advanced SSH Tunnel Lab</a><span>Lab: build your own network and chain tunnels</span></li>
+  </ul>
+
+  <h2>Redirection without SSH</h2>
+  <ul>
+    <li><a href="redirect/primer/">Port redirection without SSH: a primer</a><span>Slides to read on your own</span></li>
+    <li><a href="redirect/slides/">Intro to port redirection without SSH</a><span>Slides for presenting</span></li>
+    <li><a href="redirect/">Non-SSH Redirection Lab</a><span>Lab: socat, ncat, nc and netsh portproxy</span></li>
+  </ul>
+
+  <h2>Everything together</h2>
+  <ul>
+    <li><a href="sandbox/">Tunnel/Redirection Sandbox</a><span>Lab: chain SSH tunnels and redirectors</span></li>
+  </ul>
+</main>
+</body>
+</html>
