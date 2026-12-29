@@ -1553,9 +1553,9 @@ const CH=[
    tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'op-station',port:3000}},{from:'intranet',host:'bastion',port:8000,e:'fail'},{from:'op-station',host:'bastion',port:8000,e:'fail'}],
    hint:'The command already asks for 127.0.0.1. Which side decides the bind address for a -R listener?',
    sol:'Set GatewayPorts to <code>no</code> (or <code>clientspecified</code>). With <code>yes</code>, sshd binds every -R listener to all interfaces, whatever the client asks for.',solCmd:'ssh user@203.0.113.10 -R 127.0.0.1:8000:127.0.0.1:3000',solCfg:{bastion:{gp:'no'}}},
-  {layout:'classic',t:'R',title:'Internal-only relay',goal:'The intranet server must reach your coworker\'s file share (192.168.1.30:8000) at bastion port 8001. The op-station must not be able to use that port.',
+  {layout:'classic',t:'R',title:'Internal-only relay',goal:'The intranet server must reach your coworker\'s file share (192.168.1.30:8000) at bastion port 8001. The op-station must not be able to use that port. You may edit the bastion\'s sshd_config.',
    tests:[{from:'intranet',host:'bastion',port:8001,e:{host:'coworker',port:8000}},{from:'op-station',host:'bastion',port:8001,e:'fail'}],
-   hint:'Bind the bastion listener to its internal interface only. The op-station can reach the coworker. The bastion can\'t.',
+   hint:'Bind the bastion listener to its internal address (10.0.0.1) only. Which GatewayPorts value lets the client choose the address? The op-station can reach the coworker. The bastion can\'t.',
    sol:'Set GatewayPorts to <code>clientspecified</code>, then run <code>ssh user@203.0.113.10 -R 10.0.0.1:8001:192.168.1.30:8000</code>.',solCmd:'ssh user@203.0.113.10 -R 10.0.0.1:8001:192.168.1.30:8000',solCfg:{bastion:{gp:'clientspecified'}}},
   {layout:'classic',t:'L',title:'Port 80 at home',goal:'Open the wiki at <code>http://127.0.0.1</code> (port 80) on the op-station.',
    tests:[{from:'op-station',host:'op-station',port:80,e:{host:'intranet',port:80}}],
@@ -1563,10 +1563,10 @@ const CH=[
    sol:'<code>sudo ssh user@203.0.113.10 -L 80:10.0.0.20:80</code>',solCmd:'sudo ssh user@203.0.113.10 -L 80:10.0.0.20:80'},
   {layout:'classic',t:'S',title:'Policy says no',goal:'The bastion admin set AllowTcpForwarding to <code>remote</code>. Make the dev app reachable on the bastion at <code>127.0.0.1:8000</code> anyway, without changing sshd_config.',
    cfg:{bastion:{atf:'remote'}},
-   tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'op-station',port:3000}}],
+   tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'op-station',port:3000}},{cfg:{gp:'no',atf:'remote'},on:'bastion'}],
    hint:'"remote" still allows one direction of forwarding. Which one?',
    sol:'<code>ssh user@203.0.113.10 -R 8000:127.0.0.1:3000</code>. "remote" permits -R and blocks -L channels.',solCmd:'ssh user@203.0.113.10 -R 8000:127.0.0.1:3000'},
-  {layout:'twohop',t:'L',title:'Pick the right door',goal:'From the op-station, <code>http://127.0.0.1:8081</code> should open the CI dashboard on the build server (172.16.0.5:8080).',
+  {layout:'twohop',t:'L',title:'Pick the right door',goal:'From the op-station, <code>http://127.0.0.1:8081</code> should open the dashboard on the CI server, ci (172.16.0.5:8080).',
    tests:[{from:'op-station',host:'op-station',port:8081,e:{host:'ci',port:8080}}],
    hint:'Two hosts run sshd. Follow the lines: which one is on the build network?',
    sol:'<code>ssh user@203.0.113.20 -L 8081:172.16.0.5:8080</code>. The bastion can\'t reach 172.16.0.0/24.',solCmd:'ssh user@203.0.113.20 -L 8081:172.16.0.5:8080'},
@@ -1580,7 +1580,7 @@ const CH=[
    sol:'Set gitbox\'s GatewayPorts to <code>clientspecified</code>, then run <code>ssh user@203.0.113.20 -R 172.16.0.1:9000:127.0.0.1:3000</code>.',solCmd:'ssh user@203.0.113.20 -R 172.16.0.1:9000:127.0.0.1:3000',solCfg:{gitbox:{gp:'clientspecified'}}},
   {layout:'chain',t:'C',title:'Two hops deep',goal:'From the op-station, <code>http://127.0.0.1:8090</code> should open the lab app (10.9.0.5:80). Only the lab gateway can reach the lab network, and only the bastion can reach the lab gateway.',
    tests:[{from:'op-station',host:'op-station',port:8090,e:{host:'labapp',port:80}}],
-   hint:'One ssh can\'t do it. First forward a op-station port to the lab gateway\'s SSH port (10.0.0.40:22) through the bastion. Then run a second ssh to that op-station port.',
+   hint:'One ssh can\'t do it. First forward an op-station port to the lab gateway\'s SSH port (10.0.0.40:22) through the bastion. Then run a second ssh to that op-station port.',
    sol:'Run <code>ssh user@203.0.113.10 -L 2222:10.0.0.40:22</code>, then <code>ssh -p 2222 user@127.0.0.1 -L 8090:10.9.0.5:80</code>. The second session\'s SSH traffic travels inside the first.',
    solCmd:['ssh user@203.0.113.10 -L 2222:10.0.0.40:22','ssh -p 2222 user@127.0.0.1 -L 8090:10.9.0.5:80']},
   {layout:'chain',t:'C',title:'Call back through two hops',goal:'The lab app server (10.9.0.5) must reach your dev app at <code>http://10.9.0.1:9000</code> on the lab gateway. You may edit the lab gateway\'s sshd_config.',
@@ -1588,11 +1588,11 @@ const CH=[
    hint:'Reach the lab gateway\'s sshd through a first tunnel, then open the -R from a second session. Which server\'s GatewayPorts decides where that listener binds?',
    sol:'Set labgw\'s GatewayPorts to <code>clientspecified</code>. Run <code>ssh user@203.0.113.10 -L 2222:10.0.0.40:22</code>, then <code>ssh -p 2222 user@127.0.0.1 -R 10.9.0.1:9000:127.0.0.1:3000</code>.',
    solCmd:['ssh user@203.0.113.10 -L 2222:10.0.0.40:22','ssh -p 2222 user@127.0.0.1 -R 10.9.0.1:9000:127.0.0.1:3000'],solCfg:{labgw:{gp:'clientspecified'}}},
-  {layout:'chain',t:'C',title:'Pull the rug',goal:'Two sessions are open, and session #2 runs through session #1. Keep the lab app reachable at <code>127.0.0.1:8090</code> while closing as many sessions as you can.',
+  {layout:'chain',t:'C',title:'Pull the rug',goal:'Two sessions are open, and session #2 runs through session #1. Session #1 also forwards the corp database to <code>127.0.0.1:5432</code>, which you no longer want. Get rid of the database forward, and finish with the lab app still reachable at <code>127.0.0.1:8090</code>.',
    cmd:['ssh user@203.0.113.10 -L 2222:10.0.0.40:22 -L 5432:10.0.0.30:5432','ssh -p 2222 user@127.0.0.1 -L 8090:10.9.0.5:80'],
    tests:[{from:'op-station',host:'op-station',port:8090,e:{host:'labapp',port:80}},{from:'op-station',host:'op-station',port:5432,e:'fail'}],
    hint:'Try kill %1 and watch what happens to #2. Can you get the 8090 forward back without the database forward?',
-   sol:'Closing #1 also ends #2, because #2\'s SSH connection ran through it. Close both, then run <code>ssh user@203.0.113.10 -L 2222:10.0.0.40:22</code> and <code>ssh -p 2222 user@127.0.0.1 -L 8090:10.9.0.5:80</code>.',
+   sol:'Closing #1 also ends #2, because #2\'s SSH connection ran through it. A running session can\'t drop just one of its forwards here, so close #1 (<code>kill %1</code>) and rebuild both without the database: <code>ssh user@203.0.113.10 -L 2222:10.0.0.40:22</code>, then <code>ssh -p 2222 user@127.0.0.1 -L 8090:10.9.0.5:80</code>.',
    solCmd:['ssh user@203.0.113.10 -L 2222:10.0.0.40:22','ssh -p 2222 user@127.0.0.1 -L 8090:10.9.0.5:80']}
 ];
 const cmdList=c=>c?(Array.isArray(c)?c:[c]):[];
@@ -1627,28 +1627,29 @@ function openChallenge(i){
 }
 let lastChecks=[];
 const testAddr=t=>t.addr||natAddr(t.from,t.host);
-const testLabel=t=>`${nm(t.from)} → ${testAddr(t)}:${t.port}`;
+const testLabel=t=>t.cfg?`${nm(t.on)} sshd_config is unchanged`:`${nm(t.from)} → ${testAddr(t)}:${t.port}`;
 function check(){
   const c=CH[state.ch];
   lastChecks=c.tests.map(t=>{
+    if(t.cfg){const cur=H(t.on).sshd;return {t,cur:{...cur},pass:cur.gp===t.cfg.gp&&cur.atf===t.cfg.atf};}
     const tr=connect(t.from,testAddr(t),t.port);
     const pass=t.e==='fail'?!tr.ok:(tr.ok&&tr.final.host===t.e.host&&tr.final.port===t.e.port);
     return {t,tr,pass};
   });
   $('#ch-results').innerHTML=lastChecks.map((r,i)=>{
-    const exp=r.t.e==='fail'?'should be blocked':`should reach ${svcAt(r.t.e.host,r.t.e.port).name} on ${nm(r.t.e.host)}`;
-    const why=!r.pass?(r.t.e==='fail'?`it got through: ${r.tr.reason.toLowerCase()}`:r.tr.reason):'';
+    const exp=r.t.cfg?`should be GatewayPorts ${r.t.cfg.gp}, AllowTcpForwarding ${r.t.cfg.atf}`:r.t.e==='fail'?'should be blocked':`should reach ${svcAt(r.t.e.host,r.t.e.port).name} on ${nm(r.t.e.host)}`;
+    const why=!r.pass?(r.t.cfg?`it's GatewayPorts ${r.cur.gp}, AllowTcpForwarding ${r.cur.atf} now`:r.t.e==='fail'?`it got through: ${r.tr.reason.toLowerCase()}`:r.tr.reason):'';
     return `<li class="${r.pass?'pass':'fail'}" data-k="${i}" tabindex="0"><span class="m">${r.pass?'✓':'✕'}</span><span class="d"><span>${esc(testLabel(r.t))}</span><span class="x">${esc(exp)}</span>${why?`<span class="why">${esc(why)}</span>`:''}</span></li>`;
   }).join('');
   const all=lastChecks.every(r=>r.pass);
   $('#ch-banner').hidden=!all;
   if(all){solved.add(c.title);saveSolved();renderChList();}
-  const show=lastChecks.find(r=>!r.pass)||lastChecks[0];
+  const conn=lastChecks.filter(r=>r.tr),show=conn.find(r=>!r.pass)||conn[0];
   setSender(show.t.from);setTarget(`${testAddr(show.t)}:${show.t.port}`);
   playAll(show.tr);
 }
 function replayCheck(k){
-  const r=lastChecks[k];if(!r) return;
+  const r=lastChecks[k];if(!r||!r.tr) return;
   setSender(r.t.from);setTarget(`${testAddr(r.t)}:${r.t.port}`);
   playAll(connect(r.t.from,testAddr(r.t),r.t.port));
 }
@@ -1710,7 +1711,9 @@ $('#ch-check').addEventListener('click',()=>{
 $('#ch-reset').addEventListener('click',()=>openChallenge(state.ch));
 $('#ch-apply').addEventListener('click',()=>{
   const c=CH[state.ch];
-  if(c.solCfg) applyCfg(c.solCfg);
+  // Put every sshd_config back the way the challenge starts, then add the solution's changes.
+  LAYOUTS[c.layout].topo.hosts.forEach(o=>{if(o.sshd)applyCfg({[o.id]:{gp:o.sshd.gp,atf:o.sshd.atf}});});
+  applyCfg(c.cfg);applyCfg(c.solCfg);
   pushLog({c:'dim',t:'# applying the solution: closing the open sessions first'});
   closeAll();resetPlayer();$('#cmd').value='';
   cmdList(c.solCmd).forEach(openSession);
