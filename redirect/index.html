@@ -285,17 +285,6 @@ summary{cursor:pointer;color:var(--muted);font-weight:600}
     </section>
 
     <aside class="side">
-      <div id="panel-sandbox" class="side">
-        <div class="card">
-          <h2>Redirectors running</h2>
-          <div class="reds" id="reds"></div>
-        </div>
-        <div class="card">
-          <h2>Examples for this host</h2>
-          <select id="examples" aria-label="Load an example command"></select>
-        </div>
-      </div>
-
       <div id="panel-challenges" class="side" hidden>
         <div class="card">
           <h2>Challenges</h2>
@@ -309,6 +298,18 @@ summary{cursor:pointer;color:var(--muted);font-weight:600}
           <ul class="checks" id="ch-results"></ul>
           <details id="ch-hint"><summary>Hint</summary><div class="sol"><p id="ch-hint-text"></p></div></details>
           <details id="ch-sol"><summary>Solution</summary><div class="sol"><div id="ch-sol-text"></div><div class="btnrow"><button class="btn ghost" id="ch-apply" type="button">Apply solution</button></div></div></details>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Redirectors running</h2>
+        <div class="reds" id="reds"></div>
+      </div>
+
+      <div id="panel-sandbox" class="side">
+        <div class="card">
+          <h2>Examples for this host</h2>
+          <select id="examples" aria-label="Load an example command"></select>
         </div>
       </div>
     </aside>
@@ -454,19 +455,19 @@ const TOOLS={
     const tm=/^TCP4?6?:([^:,]+):(\d+)$/i.exec(p2[0]);
     if(!tm){ctx.out(`socat: E unknown device/address "${p2[0]}"`,'err');ctx.out('socat: E second address must be TCP:<host>:<port>','dim');return;}
     const b=bindScope(ctx.host,bindAddr);
+    if(b.offHost){ctx.out(`socat: E bind(${b.shown}:${lport}): Cannot assign requested address`,'err');ctx.out(`# ${b.shown} isn't an address on ${nm(ctx.host)}`,'dim');return;}
     if(portInUse(ctx.host,b.scope,lport)){ctx.out(`socat: E bind(${b.shown}:${lport}): Address already in use`,'err');return;}
     ctx.addRed({tool:'socat',scope:b.scope,bindShown:b.shown,lport,taddr:tm[1],tport:+tm[2]});
     ctx.out(`# socat listening on ${b.shown}:${lport}, forwarding to ${tm[1]}:${tm[2]} (runs in the foreground; backgrounded here)`,'dim');
   }},
   ncat:{os:'linux',run(ctx){
     // tester: ncat -z host port
-    if(ctx.argv.includes('-z')){
-      const pos=ctx.argv.filter(a=>a[0]!=='-'&&!/^\d/.test(a)===false); // keep host + port tokens
-      const rest=ctx.argv.filter(a=>a!=='-z'&&a[0]!=='-');
+    if(ctx.argv.some(a=>/^-[a-z]*z/i.test(a))){
+      const rest=ctx.argv.filter(a=>a[0]!=='-').slice(-2); // host and port come last
       if(rest.length<2){ctx.out('ncat: missing host/port for -z','err');return;}
       return ctx.test(rest[0],+rest[rest.length-1],'ncat');
     }
-    const listen=ctx.argv.some(a=>a==='-l'||a==='--listen');
+    const listen=ctx.argv.some(a=>a==='--listen'||/^-[a-z]*l[a-z]*$/i.test(a));
     if(!listen){ctx.out('ncat: this lab uses ncat only as a relay (-l … --sh-exec) or a tester (-z)','dim');return;}
     // collect positionals (addr? port) excluding the --sh-exec payload
     let exec=null,pos=[];
@@ -484,13 +485,14 @@ const TOOLS={
     const im=/ncat\s+(?:-\w+\s+)*([^\s]+)\s+(\d+)/i.exec(exec);
     if(!im){ctx.out(`ncat: couldn't read a target from --sh-exec "${exec}"`,'err');ctx.out('ncat: expected --sh-exec "ncat <host> <port>"','dim');return;}
     const b=bindScope(ctx.host,bindAddr);
+    if(b.offHost){ctx.out(`Ncat: bind to ${b.shown}:${lport}: Cannot assign requested address. QUITTING.`,'err');return;}
     if(portInUse(ctx.host,b.scope,lport)){ctx.out(`Ncat: bind to ${b.shown}:${lport}: Address already in use.`,'err');return;}
     ctx.addRed({tool:'ncat',scope:b.scope,bindShown:b.shown,lport,taddr:im[1],tport:+im[2]});
     ctx.out(`Ncat: Listening on ${b.shown}:${lport}, relaying to ${im[1]}:${im[2]}`,'dim');
   }},
   nc:{os:'linux',run(ctx){
-    if(ctx.argv.includes('-z')){
-      const rest=ctx.argv.filter(a=>a[0]!=='-');
+    if(ctx.argv.some(a=>/^-[a-z]*z/i.test(a))){
+      const rest=ctx.argv.filter(a=>a[0]!=='-').slice(-2); // host and port come last
       if(rest.length<2){ctx.out('nc: missing host/port','err');return;}
       return ctx.test(rest[0],+rest[rest.length-1],'nc');
     }
@@ -516,6 +518,7 @@ const TOOLS={
       if(!kv.listenport||!kv.connectport||!kv.connectaddress){ctx.out('The parameter is incorrect.','err');ctx.out('listenport, connectport and connectaddress are required.','dim');return;}
       if(!isPort(kv.listenport)||!isPort(kv.connectport)){ctx.out('The parameter is incorrect.','err');return;}
       const b=bindScope(ctx.host,kv.listenaddress);
+      if(b.offHost){ctx.out('The requested address is not valid in its context.','err');return;}
       // netsh replaces an existing rule on the same listenaddress:listenport
       ctx.removeRed(r=>r.tool==='netsh'&&r.lport===+kv.listenport&&r.scope===b.scope);
       if(portInUse(ctx.host,b.scope,+kv.listenport)){ctx.out('The process cannot access the file because it is being used by another process.','err');return;}
@@ -561,17 +564,18 @@ function handlePipe(host,raw){
   const L=tokenize(parts[0]),R=tokenize(parts[1]);
   if(!isNc(L[0])||!isNc(R[0])){out('nc relay: both sides of the | should be nc or ncat.','err');return;}
   let listen=false,fifoIn=null,lpos=[];
-  for(let i=1;i<L.length;i++){const t=L[i];if(t==='<'){fifoIn=L[i+1];i++;}else if(t==='-l'||t==='--listen'){listen=true;}else if(t[0]==='-'){}else lpos.push(t);}
+  for(let i=1;i<L.length;i++){const t=L[i];if(t==='<'){fifoIn=L[i+1];i++;}else if(t[0]==='<'){fifoIn=t.slice(1);}else if(t==='--listen'||/^-[a-z]*l[a-z]*$/i.test(t)){listen=true;}else if(t[0]==='-'){}else lpos.push(t);}
   if(!listen){out('nc relay: the left side needs -l to listen.','err');return;}
   if(!lpos.length){out('nc relay: the listener needs a port.','err');return;}
   const lport=+lpos[lpos.length-1],laddr=lpos.length>1?lpos[lpos.length-2]:undefined;
   if(!isPort(String(lport))){out(`nc: port ${lpos[lpos.length-1]} out of range`,'err');return;}
   let fifoOut=null,rpos=[];
-  for(let i=1;i<R.length;i++){const t=R[i];if(t==='>'){fifoOut=R[i+1];i++;}else if(t[0]==='-'){}else rpos.push(t);}
+  for(let i=1;i<R.length;i++){const t=R[i];if(t==='>'){fifoOut=R[i+1];i++;}else if(t[0]==='>'){fifoOut=t.slice(1);}else if(t[0]==='-'){}else rpos.push(t);}
   if(rpos.length<2){out('nc relay: the right side needs a target host and port.','err');return;}
   const thost=rpos[0],tport=+rpos[1];
   if(!isPort(String(tport))){out(`nc: port ${rpos[1]} out of range`,'err');return;}
   const b=bindScope(host,laddr);
+  if(b.offHost){out('nc: Cannot assign requested address','err');return;}
   if(portInUse(host,b.scope,lport)){out(`nc: bind failed: Address already in use`,'err');return;}
   const twoWay=!!(fifoIn&&fifoOut&&fifoIn===fifoOut&&fifosOf(host).has(fifoIn));
   if(fifoIn&&!fifosOf(host).has(fifoIn))out(`# ${fifoIn} is not a named pipe (did you mkfifo it?) — treating the reply path as missing`,'dim');
@@ -653,7 +657,7 @@ function listenPt(host,net,lo){
   const p=bd(host,other);
   if(!lo) return p;
   const dx=b.x-p.x,dy=b.y-p.y,d=Math.hypot(dx,dy)||1;
-  return {x:p.x+dx/d*12,y:p.y+dy/d*12};
+  return {x:p.x+dx/d*12,y:p.y+dy/d*12+22}; // low in the box, clear of the IP address
 }
 function stepD(s){
   if(s.kind==='event') return '';
@@ -707,7 +711,7 @@ function renderDiagram(){
     const a=el('tspan',{class:'nm'},t);a.textContent=h.name;
     const [ips,sv]=hostLines(h);
     tx(hg,h.x,h.y+2,ips,ips.length>26?'ip sm':'ip');
-    if(sv)tx(hg,h.x,h.y+19,sv,'sv');
+    if(sv){const st=tx(hg,h.x,h.y+19,sv,'sv');if(sv.length>27){st.setAttribute('textLength',HW*2-12);st.setAttribute('lengthAdjust','spacingAndGlyphs');}}
     tx(hg,h.x-HW+6,h.y-HH+13,h.os==='windows'?'WIN':'LNX','os '+h.os,'start');
   });
   // listener markers + port labels
@@ -716,7 +720,8 @@ function renderDiagram(){
     const net=redFacingNet(r),p=listenPt(r.host,net,r.scope==='lo');
     el('circle',{cx:r1(p.x),cy:r1(p.y),r:6,class:'listen '+r.tool},g);
     const n=row[r.host]=(row[r.host]||0)+1;
-    tx(g,r1(p.x),r1(p.y-11-(n-1)*13),`:${r.lport}${r.scope==='lo'?' lo':''}`,'lport '+r.tool);
+    if(r.scope==='lo') tx(g,r1(p.x-18),r1(p.y+4+(n-1)*13),`:${r.lport} lo`,'lport '+r.tool,'end');
+    else tx(g,r1(p.x),r1(p.y-11-(n-1)*13),`:${r.lport}`,'lport '+r.tool);
   });
   // badges under each host
   const per={};
@@ -846,10 +851,18 @@ function runOn(host,cmdStr,quiet){
   state.term=host;renderPrompt();
   const h=H(host);
   if(!quiet)pushLog({c:'cmd2',p:promptStr(host),t:cmdStr,win:h.os==='windows'});
-  const argv=tokenize(cmdStr);
+  pendingPlay=null;
+  for(const one of splitCmds(cmdStr)){if(execOne(host,one)==='clear')break;}
+  renderLog();renderAll();resetPlayer();
+  if(pendingPlay){const tr=pendingPlay;pendingPlay=null;playAll(tr);}
+}
+let pendingPlay=null; // a port test's path, played once the page has been redrawn
+function execOne(host,cmdStr){
+  const h=H(host),argv=tokenize(cmdStr);
+  if(argv[0]==='sudo'&&h.os==='linux'){argv.shift();cmdStr=cmdStr.trim().replace(/^sudo\s*/,'');}
   if(argv.length){
     const w=argv[0];
-    if(w==='clear'){logLines=[];renderLog();return;}
+    if(w==='clear'){logLines=[];return 'clear';}
     else if(w==='help'){helpText(host);}
     else if(cmdStr.includes('|')){handlePipe(host,cmdStr);}
     else if(w==='mkfifo'){
@@ -863,11 +876,11 @@ function runOn(host,cmdStr,quiet){
         tool.run(makeCtx(host,argv.slice(1)));
       }else{
         if(h.os==='windows')out(`'${w}' is not recognized as an internal or external command, operable program or batch file.`,'err');
+        else if(/^(kill|pkill|killall|jobs|fg)$/.test(w))out('# to stop a redirector here, press its Stop button under "Redirectors running" (like Ctrl-C)','dim');
         else out(`${w}: command not found`,'err');
       }
     }
   }
-  renderLog();renderAll();resetPlayer();
 }
 function makeCtx(host,argv){
   return {
@@ -885,7 +898,7 @@ function testPort(from,addr,port,style){
   else if(style==='ncat')out(tr.ok?`Ncat: Connected to ${addr}:${port}.`:`Ncat: ${/refused|listening/i.test(tr.reason)?'Connection refused':'No route to host'}.`,tr.ok?'ok':'err');
   else if(style==='winrm'){out(`ComputerName     : ${addr}`,'dim');out(`RemotePort       : ${port}`,'dim');out(`TcpTestSucceeded : ${tr.ok?'True':'False'}`,tr.ok?'ok':'err');}
   // also show it on the map
-  setSender(from);setTarget(`${addr}:${port}`);playAll(tr);
+  setSender(from);setTarget(`${addr}:${port}`);pendingPlay=tr;
 }
 function helpText(host){
   const h=H(host);
@@ -904,17 +917,20 @@ function helpText(host){
   }
   out('clear — wipe the screen.  Click another host on the map to run commands there.','dim');
 }
-// Split a command line, keeping "double quoted" runs together.
+// Split a command line, keeping quoted runs together.
 function tokenize(s){
   const t=[];let cur='',q=false;
   for(const ch of s.trim()){
-    if(ch==='"'){q=!q;continue;}
+    if(ch==='"'||ch==="'"){q=!q;continue;}
     if(/\s/.test(ch)&&!q){if(cur){t.push(cur);cur='';}continue;}
     cur+=ch;
   }
   if(cur)t.push(cur);
   return t;
 }
+
+// Split on ; outside quotes.
+function splitCmds(s){const out=[];let cur='',q=false;for(const ch of s){if(ch==='"'||ch==="'")q=!q;if(ch===';'&&!q){out.push(cur);cur='';}else cur+=ch;}out.push(cur);return out.map(x=>x.trim()).filter(Boolean);}
 
 /* ---------- targets for the player ---------- */
 function targetLabel(from,v){
@@ -997,43 +1013,43 @@ function renderExamples(){
 /* ---------- challenges ---------- */
 const CH=[
   {t:'socat',title:'Reach the web UI',
-   goal:'From <code>op-station</code>, reach the web UI on <code>appsrv</code> (10.0.0.50:8080). op-station is on the edge net only; <code>relay</code> bridges edge and core.',
+   goal:'From <code>op-station</code>, reach the web UI on <code>appsrv</code> (10.0.0.50:8080). op-station is on the edge net only; <code>relay</code> bridges edge and core. The check connects from op-station to <code>10.10.0.20:8080</code> (relay\'s edge address).',
    tests:[{from:'op-station',addr:'10.10.0.20',port:8080,e:{host:'appsrv',port:8080}}],
    hint:'Run a socat listener on relay, bound so op-station can reach it, forwarding to appsrv:8080.',
    sol:[{host:'relay',cmd:'socat TCP-LISTEN:8080,fork,reuseaddr TCP:10.0.0.50:8080'}],
    solText:'On <code>relay</code>: <code>socat TCP-LISTEN:8080,fork,reuseaddr TCP:10.0.0.50:8080</code>. Then from op-station connect to <code>10.10.0.20:8080</code>.'},
   {t:'ncat',title:'Reach postgres with ncat',
-   goal:'Same idea, different tool. From <code>op-station</code>, reach postgres on <code>appsrv</code> (10.0.0.50:5432), relaying through <code>relay</code> with ncat.',
-   tests:[{from:'op-station',addr:'10.10.0.20',port:5432,e:{host:'appsrv',port:5432}}],
+   goal:'Same idea, different tool. From <code>op-station</code>, reach postgres on <code>appsrv</code> (10.0.0.50:5432), relaying through <code>relay</code> with ncat. The check connects to <code>10.10.0.20:5432</code>.',
+   tests:[{from:'op-station',addr:'10.10.0.20',port:5432,e:{host:'appsrv',port:5432}},{tool:'ncat',on:'relay',port:5432}],
    hint:'ncat -l <port> --sh-exec "ncat <host> <port>" on relay.',
    sol:[{host:'relay',cmd:'ncat -l 5432 --sh-exec "ncat 10.0.0.50 5432"'}],
    solText:'On <code>relay</code>: <code>ncat -l 5432 --sh-exec "ncat 10.0.0.50 5432"</code>. Then connect from op-station to <code>10.10.0.20:5432</code>.'},
   {t:'netsh',title:'Windows portproxy',
-   goal:'From <code>appsrv</code> (on the core net), reach the internal app on <code>dmzsrv</code> (172.16.0.50:3000). Only <code>winrelay</code> touches the dmz. Set up a portproxy on winrelay.',
+   goal:'From <code>appsrv</code> (on the core net), reach the internal app on <code>dmzsrv</code> (172.16.0.50:3000). Only <code>winrelay</code> touches the dmz. Set up a portproxy on winrelay so that appsrv can use <code>10.0.0.2:3000</code>.',
    tests:[{from:'appsrv',addr:'10.0.0.2',port:3000,e:{host:'dmzsrv',port:3000}}],
-   hint:'On winrelay: netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50. appsrv reaches winrelay at 10.0.0.2.',
+   hint:'Click winrelay and use netsh interface portproxy add v4tov4 (see the syntax reference). The listen side is the port appsrv connects to. The connect side is dmzsrv, as winrelay sees it.',
    sol:[{host:'winrelay',cmd:'netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50'}],
    solText:'On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50</code>. Then from appsrv connect to <code>10.0.0.2:3000</code>.'},
   {t:'chain',title:'Chain across two jumps',
-   goal:'From <code>op-station</code>, reach the internal app on <code>dmzsrv</code> (172.16.0.50:3000). It takes two relays: <code>relay</code> (edge→core) and <code>winrelay</code> (core→dmz).',
+   goal:'From <code>op-station</code>, reach the internal app on <code>dmzsrv</code> (172.16.0.50:3000). It takes two relays: <code>relay</code> (edge→core) and <code>winrelay</code> (core→dmz). The check connects from op-station to <code>10.10.0.20:3000</code>.',
    tests:[{from:'op-station',addr:'10.10.0.20',port:3000,e:{host:'dmzsrv',port:3000}}],
    hint:'Point a socat listener on relay at winrelay\'s portproxy (10.0.0.2:3000), and have winrelay\'s portproxy forward to dmzsrv:3000.',
    sol:[{host:'winrelay',cmd:'netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50'},
         {host:'relay',cmd:'socat TCP-LISTEN:3000,fork,reuseaddr TCP:10.0.0.2:3000'}],
    solText:'Two hops:<br>• On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenport=3000 connectport=3000 connectaddress=172.16.0.50</code><br>• On <code>relay</code>: <code>socat TCP-LISTEN:3000,fork,reuseaddr TCP:10.0.0.2:3000</code><br>Then from op-station connect to <code>10.10.0.20:3000</code>. The packet crosses relay, then winrelay, then dmzsrv.'},
   {t:'ncpipe',title:'Two-way relay with nc',
-   goal:'Plain <code>nc</code> plus a pipe only carries traffic one way. From <code>op-station</code>, reach the web UI on <code>appsrv</code> (10.0.0.50:8080) by relaying through <code>relay</code> with <code>nc</code> and a named pipe for the return path.',
-   hint:'On relay: mkfifo a pipe, then nc -l 8080 < pipe | nc 10.0.0.50 8080 > pipe. The fifo loops the reply back; without it the session stalls.',
+   goal:'Plain <code>nc</code> plus a pipe only carries traffic one way. From <code>op-station</code>, reach the web UI on <code>appsrv</code> (10.0.0.50:8080) by relaying through <code>relay</code> with <code>nc</code> and a named pipe for the return path. The check connects to <code>10.10.0.20:8080</code>.',
+   hint:'On relay, make a pipe with mkfifo first. Then join a listening nc to a second nc that dials appsrv. The second nc writes the replies into the fifo, and the listener reads them back out. Without it the session stalls.',
    sol:[{host:'relay',cmd:'mkfifo /tmp/relay'},{host:'relay',cmd:'nc -l 8080 < /tmp/relay | nc 10.0.0.50 8080 > /tmp/relay'}],
-   tests:[{from:'op-station',addr:'10.10.0.20',port:8080,e:{host:'appsrv',port:8080}}],
+   tests:[{from:'op-station',addr:'10.10.0.20',port:8080,e:{host:'appsrv',port:8080}},{tool:'ncpipe',on:'relay',port:8080}],
    solText:'On <code>relay</code>, two commands:<br>• <code>mkfifo /tmp/relay</code><br>• <code>nc -l 8080 &lt; /tmp/relay | nc 10.0.0.50 8080 &gt; /tmp/relay</code><br>Then from op-station connect to <code>10.10.0.20:8080</code>. Drop the fifo and the reply has no way back.'},
   {t:'socat',title:'The loopback trap',
-   goal:'On <code>relay</code>, a socat listener bound to <code>127.0.0.1:8080</code> forwards to appsrv:8080 — but op-station can\'t use it. Fix it so op-station reaches appsrv:8080, without changing the target.',
+   goal:'On <code>relay</code>, a socat listener bound to <code>127.0.0.1:8080</code> forwards to appsrv:8080 — but op-station can\'t use it. Fix it so op-station reaches appsrv:8080 by connecting to <code>10.10.0.20:8080</code>, without changing the target.',
    preset:[{host:'relay',cmd:'socat TCP-LISTEN:8080,bind=127.0.0.1,fork TCP:10.0.0.50:8080'}],
    tests:[{from:'op-station',addr:'10.10.0.20',port:8080,e:{host:'appsrv',port:8080}}],
-   hint:'A listener on 127.0.0.1 only accepts connections from the host itself. Two sockets can\'t share a port, so Stop the loopback listener first (the Stop button on its card, like Ctrl-C), then start one bound to all interfaces (drop bind=, or bind=0.0.0.0).',
+   hint:'A listener on 127.0.0.1 only accepts connections from the host itself. Two sockets can\'t share a port, so stop the loopback listener first (the Stop button under Redirectors running, like Ctrl-C), then start one bound to all interfaces (drop bind=, or bind=0.0.0.0).',
    sol:[{host:'relay',cmd:'socat TCP-LISTEN:8080,fork,reuseaddr TCP:10.0.0.50:8080'}],
-   solText:'Stop the loopback listener (its Stop button), then rebind to every interface. On <code>relay</code>: <code>socat TCP-LISTEN:8080,fork,reuseaddr TCP:10.0.0.50:8080</code> (no <code>bind=127.0.0.1</code>). Apply solution does the stop for you.'}
+   solText:'Stop the loopback listener (the Stop button under Redirectors running), then rebind to every interface. On <code>relay</code>: <code>socat TCP-LISTEN:8080,fork,reuseaddr TCP:10.0.0.50:8080</code> (no <code>bind=127.0.0.1</code>). Apply solution does the stop for you.<br>A second listener with <code>bind=10.10.0.20</code> also works: it doesn\'t clash with one that is only on 127.0.0.1.'}
 ];
 let solved=new Set();
 try{solved=new Set(JSON.parse(localStorage.getItem('redirlab-solved')||'[]'));}catch(e){}
@@ -1062,23 +1078,25 @@ let lastChecks=[];
 function check(){
   const c=CH[state.ch];
   lastChecks=c.tests.map(t=>{
+    if(t.tool){const r=state.reds.filter(x=>x.host===t.on&&x.lport===t.port);return {t,cur:r[0],pass:r.length>0&&r.every(x=>x.tool===t.tool)};}
     const tr=trace(t.from,t.addr,t.port);
     const pass=t.e==='fail'?!tr.ok:(tr.ok&&tr.final.host===t.e.host&&tr.final.port===t.e.port);
     return {t,tr,pass};
   });
   $('#ch-results').innerHTML=lastChecks.map((r,i)=>{
-    const exp=r.t.e==='fail'?'should be blocked':`should reach ${svcAt(r.t.e.host,r.t.e.port).name} on ${nm(r.t.e.host)}`;
-    const why=!r.pass?(r.t.e==='fail'?`it got through: ${r.tr.reason.toLowerCase()}`:r.tr.reason):'';
-    return `<li class="${r.pass?'pass':'fail'}" data-k="${i}" tabindex="0"><span class="m">${r.pass?'✓':'✕'}</span><span class="d"><span>${esc(nm(r.t.from))} → ${esc(r.t.addr)}:${r.t.port}</span><span class="x">${esc(exp)}</span>${why?`<span class="why">${esc(why)}</span>`:''}</span></li>`;
+    const label=r.t.tool?`${nm(r.t.on)} port ${r.t.port} is relayed by ${dispTool(r.t.tool)}`:`${nm(r.t.from)} → ${r.t.addr}:${r.t.port}`;
+    const exp=r.t.tool?`this challenge is about ${dispTool(r.t.tool)}`:r.t.e==='fail'?'should be blocked':`should reach ${svcAt(r.t.e.host,r.t.e.port).name} on ${nm(r.t.e.host)}`;
+    const why=!r.pass?(r.t.tool?(r.cur?`${dispTool(r.cur.tool)} is listening there now`:'nothing is listening there yet'):r.t.e==='fail'?`it got through: ${r.tr.reason.toLowerCase()}`:r.tr.reason):'';
+    return `<li class="${r.pass?'pass':'fail'}" data-k="${i}" tabindex="0"><span class="m">${r.pass?'✓':'✕'}</span><span class="d"><span>${esc(label)}</span><span class="x">${esc(exp)}</span>${why?`<span class="why">${esc(why)}</span>`:''}</span></li>`;
   }).join('');
   const all=lastChecks.every(r=>r.pass);
   $('#ch-banner').hidden=!all;
   if(all){solved.add(c.title);saveSolved();renderChList();}
-  const show=lastChecks.find(r=>!r.pass)||lastChecks[0];
+  const conn=lastChecks.filter(r=>r.tr),show=conn.find(r=>!r.pass)||conn[0];
   setSender(show.t.from);setTarget(`${show.t.addr}:${show.t.port}`);
   playAll(show.tr);
 }
-function replayCheck(k){const r=lastChecks[k];if(!r)return;setSender(r.t.from);setTarget(`${r.t.addr}:${r.t.port}`);playAll(trace(r.t.from,r.t.addr,r.t.port));}
+function replayCheck(k){const r=lastChecks[k];if(!r||!r.tr)return;setSender(r.t.from);setTarget(`${r.t.addr}:${r.t.port}`);playAll(trace(r.t.from,r.t.addr,r.t.port));}
 
 /* ---------- state + wiring ---------- */
 const state={reds:[],fifos:{},term:'op-station',mode:'sandbox',ch:0};
@@ -1128,8 +1146,8 @@ $('#chlist').addEventListener('click',e=>{const b=e.target.closest('button');if(
 $('#ch-check').addEventListener('click',()=>{const v=$('#cmd').value.trim();if(v){history.push(v);hpos=history.length;runOn(state.term,v);$('#cmd').value='';}check();});
 $('#ch-reset').addEventListener('click',()=>openChallenge(state.ch));
 $('#ch-apply').addEventListener('click',()=>{
-  const c=CH[state.ch];clearReds();logLines=[];
-  if(c.preset)c.preset.forEach(s=>runOn(s.host,s.cmd,false));
+  const c=CH[state.ch];clearReds();logLines=[];$('#cmd').value='';
+  pushLog({c:'dim',t:'# applying the solution: every redirector stopped first'});
   c.sol.forEach(s=>runOn(s.host,s.cmd,false));
   state.term='op-station';renderPrompt();renderLog();renderAll();resetPlayer();
 });

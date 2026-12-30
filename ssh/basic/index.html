@@ -961,9 +961,9 @@ const CH=[
    tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'op-station',port:3000}},{from:'intranet',host:'bastion',port:8000,e:'fail'},{from:'op-station',host:'bastion',port:8000,e:'fail'}],
    hint:'The command already asks for 127.0.0.1. Which side decides the bind address for a -R listener?',
    sol:'Set GatewayPorts to <code>no</code> (or <code>clientspecified</code>). With <code>yes</code>, sshd binds every -R listener to all interfaces, whatever the client asks for.',solCmd:'ssh user@203.0.113.10 -R 127.0.0.1:8000:127.0.0.1:3000',solCfg:{gp:'no',atf:'yes'}},
-  {t:'R',title:'Internal-only relay',goal:'The intranet server must reach your coworker\'s file share (192.168.1.30:8000) at bastion port 8001. The op-station must not be able to use that port.',
+  {t:'R',title:'Internal-only relay',goal:'The intranet server must reach your coworker\'s file share (192.168.1.30:8000) at bastion port 8001. The op-station must not be able to use that port. You may edit the bastion\'s sshd_config.',
    tests:[{from:'intranet',host:'bastion',port:8001,e:{host:'coworker',port:8000}},{from:'op-station',host:'bastion',port:8001,e:'fail'}],
-   hint:'Bind the bastion listener to its internal interface only. The op-station can reach the coworker. The bastion can\'t.',
+   hint:'Bind the bastion listener to its internal address (10.0.0.1) only. Which GatewayPorts value lets the client choose the address? The op-station can reach the coworker. The bastion can\'t.',
    sol:'Set GatewayPorts to <code>clientspecified</code>, then run <code>ssh user@203.0.113.10 -R 10.0.0.1:8001:192.168.1.30:8000</code>.',solCmd:'ssh user@203.0.113.10 -R 10.0.0.1:8001:192.168.1.30:8000',solCfg:{gp:'clientspecified',atf:'yes'}},
   {t:'L',title:'Port 80 at home',goal:'Open the wiki at <code>http://127.0.0.1</code> (port 80) on the op-station.',
    tests:[{from:'op-station',host:'op-station',port:80,e:{host:'intranet',port:80}}],
@@ -971,7 +971,7 @@ const CH=[
    sol:'<code>sudo ssh user@203.0.113.10 -L 80:10.0.0.20:80</code>',solCmd:'sudo ssh user@203.0.113.10 -L 80:10.0.0.20:80'},
   {t:'S',title:'Policy says no',goal:'The bastion admin set AllowTcpForwarding to <code>remote</code>. Make the dev app reachable on the bastion at <code>127.0.0.1:8000</code> anyway, without changing sshd_config.',
    cfg:{gp:'no',atf:'remote'},
-   tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'op-station',port:3000}}],
+   tests:[{from:'bastion',host:'bastion',port:8000,e:{host:'op-station',port:3000}},{cfg:{gp:'no',atf:'remote'}}],
    hint:'"remote" still allows one direction of forwarding. Which one?',
    sol:'<code>ssh user@203.0.113.10 -R 8000:127.0.0.1:3000</code>. "remote" permits -R and blocks -L channels.',solCmd:'ssh user@203.0.113.10 -R 8000:127.0.0.1:3000'}
 ];
@@ -999,28 +999,29 @@ function openChallenge(i){
 let lastChecks=[];
 // A test sends from t.from to the address that host would naturally use: 127.0.0.1 for itself, else the facing interface.
 const testAddr=t=>t.addr||natAddr(t.from,t.host);
-function testLabel(t){return `${t.from} → ${testAddr(t)}:${t.port}`;}
+function testLabel(t){return t.cfg?'bastion sshd_config is unchanged':`${t.from} → ${testAddr(t)}:${t.port}`;}
 function check(){
   const c=CH[state.ch];
   lastChecks=c.tests.map(t=>{
+    if(t.cfg) return {t,pass:state.cfg.gp===t.cfg.gp&&state.cfg.atf===t.cfg.atf};
     const tr=connect(t.from,testAddr(t),t.port);
     const pass=t.e==='fail'?!tr.ok:(tr.ok&&tr.final.host===t.e.host&&tr.final.port===t.e.port);
     return {t,tr,pass};
   });
   $('#ch-results').innerHTML=lastChecks.map((r,i)=>{
-    const exp=r.t.e==='fail'?'should be blocked':`should reach ${SERVICES[r.t.e.host][r.t.e.port].name} on ${r.t.e.host}`;
-    const why=!r.pass?(r.t.e==='fail'?`it got through: ${r.tr.reason.toLowerCase()}`:r.tr.reason):'';
+    const exp=r.t.cfg?`should be GatewayPorts ${r.t.cfg.gp}, AllowTcpForwarding ${r.t.cfg.atf}`:r.t.e==='fail'?'should be blocked':`should reach ${SERVICES[r.t.e.host][r.t.e.port].name} on ${r.t.e.host}`;
+    const why=!r.pass?(r.t.cfg?`it's GatewayPorts ${state.cfg.gp}, AllowTcpForwarding ${state.cfg.atf} now`:r.t.e==='fail'?`it got through: ${r.tr.reason.toLowerCase()}`:r.tr.reason):'';
     return `<li class="${r.pass?'pass':'fail'}" data-k="${i}" tabindex="0"><span class="m">${r.pass?'✓':'✕'}</span><span class="d"><span>${esc(testLabel(r.t))}</span><span class="x">${esc(exp)}</span>${why?`<span class="why">${esc(why)}</span>`:''}</span></li>`;
   }).join('');
   const all=lastChecks.every(r=>r.pass);
   $('#ch-banner').hidden=!all;
   if(all){solved.add(c.title);saveSolved();renderChList();}
-  const show=lastChecks.find(r=>!r.pass)||lastChecks[0];
+  const conn=lastChecks.filter(r=>r.tr),show=conn.find(r=>!r.pass)||conn[0];
   setSender(show.t.from);setTarget(`${testAddr(show.t)}:${show.t.port}`);
   playAll(show.tr);
 }
 function replayCheck(k){
-  const r=lastChecks[k];if(!r) return;
+  const r=lastChecks[k];if(!r||!r.tr) return;
   setSender(r.t.from);setTarget(`${testAddr(r.t)}:${r.t.port}`);
   playAll(connect(r.t.from,testAddr(r.t),r.t.port));
 }
@@ -1038,7 +1039,12 @@ function setMode(m){
 }
 $('#tab-sandbox').addEventListener('click',()=>setMode('sandbox'));
 $('#tab-challenges').addEventListener('click',()=>setMode('challenges'));
-$('#cmd-form').addEventListener('submit',e=>{e.preventDefault();runCommand($('#cmd').value);});
+$('#cmd-form').addEventListener('submit',e=>{
+  e.preventDefault();
+  // Enter on an empty line does nothing in a challenge, so it can't drop the session the challenge started with.
+  if(state.mode==='challenges'&&!$('#cmd').value.trim()) return;
+  runCommand($('#cmd').value);
+});
 $('#clear-log').addEventListener('click',()=>{logLines=[];renderLog();});
 function cfgChanged(){
   state.cfg={gp:$('#gp').value,atf:$('#atf').value};
@@ -1071,13 +1077,14 @@ $('#chlist').addEventListener('click',e=>{const b=e.target.closest('button');if(
 $('#ch-check').addEventListener('click',()=>{
   // Check the command in the input; if it's empty, re-check whatever session is already running.
   const v=$('#cmd').value.trim();
-  if(v) runCommand(v,true); else if(state.session) runCommand(state.session.cmd,true);
+  // Its output is shown unless that same command is already running.
+  if(v) runCommand(v,!!state.session&&state.session.cmd===v); else if(state.session) runCommand(state.session.cmd,true);
   check();
 });
 $('#ch-reset').addEventListener('click',()=>openChallenge(state.ch));
 $('#ch-apply').addEventListener('click',()=>{
   const c=CH[state.ch];
-  if(c.solCfg) setCfg(c.solCfg);
+  setCfg(c.solCfg||c.cfg||{gp:'no',atf:'yes'});
   $('#cmd').value=c.solCmd;runCommand(c.solCmd);
 });
 $('#ch-results').addEventListener('click',e=>{const li=e.target.closest('li');if(li)replayCheck(+li.dataset.k);});

@@ -914,8 +914,8 @@ const TOOLS={
     ctx.out(`[#${id}] socat listening on ${b.shown}:${lport}, relaying to ${tm[1]}:${tm[2]} (running in the background)`,'ok');
   }},
   ncat:{os:'linux',run(ctx){
-    if(ctx.argv.includes('-z')){
-      const rest=ctx.argv.filter(a=>a[0]!=='-');
+    if(ctx.argv.some(a=>/^-[a-z]*z/i.test(a))){
+      const rest=ctx.argv.filter(a=>a[0]!=='-').slice(-2); // host and port come last
       if(rest.length<2){ctx.out('Ncat: -z needs a host and a port','err');return;}
       return ctx.test(rest[0],toPort(rest[rest.length-1]),'ncat');
     }
@@ -943,7 +943,7 @@ const TOOLS={
   }},
   nc:{os:'linux',run(ctx){
     if(ctx.argv.some(a=>/^-[a-z]*z/i.test(a))){
-      const rest=ctx.argv.filter(a=>a[0]!=='-');
+      const rest=ctx.argv.filter(a=>a[0]!=='-').slice(-2); // host and port come last
       if(rest.length<2){ctx.out('nc: missing hostname and port','err');return;}
       return ctx.test(rest[0],toPort(rest[rest.length-1]),'nc');
     }
@@ -2032,7 +2032,7 @@ const CH=[
   {t:'nc',title:'Fix the stall',
    goal:'The op-station\'s <code>127.0.0.1:5432</code> forwards through SSH into an nc relay on the bastion (port 15432), which forwards to postgres on appsrv. Connections hang. Fix the relay on the bastion so postgres answers.',
    preset:[['bastion','nc -l 15432 | nc 10.0.0.50 5432'],['op-station','ssh user@203.0.113.10 -L 5432:127.0.0.1:15432']],
-   tests:[{from:'op-station',addr:'127.0.0.1',port:5432,e:{host:'appsrv',port:5432}}],
+   tests:[{from:'op-station',addr:'127.0.0.1',port:5432,e:{host:'appsrv',port:5432}},{from:'bastion',addr:'127.0.0.1',port:15432,e:{host:'appsrv',port:5432}}],
    hint:'A shell pipe carries data one way. Stop the relay (kill %1 on the bastion), then rebuild it with a named pipe for the replies, or use socat.',
    sol:'On <code>bastion</code>: <code>kill %1</code>, then <code>mkfifo /tmp/relay</code> and <code>nc -l 15432 &lt; /tmp/relay | nc 10.0.0.50 5432 &gt; /tmp/relay</code>. <code>socat TCP-LISTEN:15432 TCP:10.0.0.50:5432</code> also works. The SSH session doesn\'t need to change.',
    solSteps:[['op-station','ssh user@203.0.113.10 -L 5432:127.0.0.1:15432'],['bastion','mkfifo /tmp/relay'],['bastion','nc -l 15432 < /tmp/relay | nc 10.0.0.50 5432 > /tmp/relay']]},
@@ -2040,8 +2040,8 @@ const CH=[
    goal:'dmzsrv\'s metrics service listens only on its own <code>127.0.0.1:9100</code>. Reach it at <code>127.0.0.1:9100</code> on the op-station. dmzsrv runs sshd, but only winrelay can reach it, and only the bastion can reach winrelay.',
    tests:[{from:'op-station',addr:'127.0.0.1',port:9100,e:{host:'dmzsrv',port:9100}}],
    hint:'A loopback-only service needs an SSH session that ends on dmzsrv itself. Build a path to dmzsrv:22 first (a portproxy on winrelay, then a -L through the bastion), then run a second ssh through it.',
-   sol:'On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenport=2222 connectport=22 connectaddress=172.16.0.50</code><br>On the <code>op-station</code>: <code>ssh user@203.0.113.10 -L 2222:10.0.0.2:2222</code><br>Then: <code>ssh -p 2222 root@127.0.0.1 -L 9100:127.0.0.1:9100</code><br>The second session\'s SSH traffic travels inside the first, then through the portproxy.',
-   solSteps:[['winrelay','netsh interface portproxy add v4tov4 listenport=2222 connectport=22 connectaddress=172.16.0.50'],['op-station','ssh user@203.0.113.10 -L 2222:10.0.0.2:2222'],['op-station','ssh -p 2222 root@127.0.0.1 -L 9100:127.0.0.1:9100']]},
+   sol:'On <code>winrelay</code>: <code>netsh interface portproxy add v4tov4 listenport=2222 connectport=22 connectaddress=172.16.0.50</code><br>On the <code>op-station</code>: <code>ssh user@203.0.113.10 -L 2222:10.0.0.2:2222</code><br>Then: <code>ssh -p 2222 user@127.0.0.1 -L 9100:127.0.0.1:9100</code><br>The second session\'s SSH traffic travels inside the first, then through the portproxy.',
+   solSteps:[['winrelay','netsh interface portproxy add v4tov4 listenport=2222 connectport=22 connectaddress=172.16.0.50'],['op-station','ssh user@203.0.113.10 -L 2222:10.0.0.2:2222'],['op-station','ssh -p 2222 user@127.0.0.1 -L 9100:127.0.0.1:9100']]},
   {t:'R',title:'Call home from the DMZ',
    goal:'dmzsrv must reach your op-station\'s dev app (127.0.0.1:3000) at <code>172.16.0.1:8000</code> on winrelay. Nothing can connect in to the op-station, and the bastion\'s <code>GatewayPorts</code> must stay <code>no</code>.',
    tests:[{from:'dmzsrv',addr:'172.16.0.1',port:8000,e:{host:'op-station',port:3000}},{cfg:['bastion','gp','no'],label:'bastion GatewayPorts stays no'}],
@@ -2052,8 +2052,8 @@ const CH=[
    goal:'appsrv needs dmzsrv\'s metrics (127.0.0.1:9100 on dmzsrv) at <code>10.0.0.2:9100</code> on winrelay. A portproxy alone can\'t reach a loopback-only service. Run the SSH client on winrelay itself.',
    tests:[{from:'appsrv',addr:'10.0.0.2',port:9100,e:{host:'dmzsrv',port:9100}}],
    hint:'Click winrelay. Its PowerShell has the OpenSSH client. Bind the -L listener to winrelay\'s corp address so appsrv can use it.',
-   sol:'On <code>winrelay</code>: <code>ssh -L 10.0.0.2:9100:127.0.0.1:9100 root@172.16.0.50</code><br>With -L, 127.0.0.1 is read on dmzsrv (the SSH server), and the listener sits on winrelay. <code>-g -L 9100:127.0.0.1:9100</code> also works but listens on every interface.',
-   solSteps:[['winrelay','ssh -L 10.0.0.2:9100:127.0.0.1:9100 root@172.16.0.50']]}
+   sol:'On <code>winrelay</code>: <code>ssh -L 10.0.0.2:9100:127.0.0.1:9100 user@172.16.0.50</code><br>With -L, 127.0.0.1 is read on dmzsrv (the SSH server), and the listener sits on winrelay. <code>-g -L 9100:127.0.0.1:9100</code> also works but listens on every interface.',
+   solSteps:[['winrelay','ssh -L 10.0.0.2:9100:127.0.0.1:9100 user@172.16.0.50']]}
 ];
 let solved=new Set();
 try{solved=new Set(JSON.parse(localStorage.getItem('finallab-solved')||'[]'));}catch(e){}
